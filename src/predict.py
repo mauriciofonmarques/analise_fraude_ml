@@ -27,7 +27,7 @@ def load_model(model_path: str | Path = DEFAULT_MODEL_PATH) -> Any:
 
 
 def predict_transactions(
-    transactions: pd.DataFrame | list[dict[str, Any]] | dict[str, Any],
+    transactions: pd.DataFrame | list[dict[str, Any]] | tuple[dict[str, Any], ...] | dict[str, Any],
     model: Any = None,
     model_path: str | Path = DEFAULT_MODEL_PATH,
     threshold: float = 0.5,
@@ -38,8 +38,11 @@ def predict_transactions(
 
     if isinstance(transactions, dict):
         df = pd.DataFrame([transactions])
-    elif isinstance(transactions, list):
-        df = pd.DataFrame(transactions)
+    elif isinstance(transactions, (list, tuple)):
+        if len(transactions) == 0:
+            df = pd.DataFrame(columns=FEATURE_COLUMNS)
+        else:
+            df = pd.DataFrame(transactions)
     else:
         df = transactions.copy()
 
@@ -49,6 +52,12 @@ def predict_transactions(
 
     loaded_model = model if model is not None else load_model(model_path)
     X = df[FEATURE_COLUMNS]
+    if len(X) == 0:
+        output = X.copy()
+        output["fraud_probability"] = pd.Series(dtype=float, index=output.index)
+        output["fraud_prediction"] = pd.Series(dtype=int, index=output.index)
+        return output
+
     probas = loaded_model.predict_proba(X)[:, 1]
     preds = (probas >= threshold).astype(int)
 
