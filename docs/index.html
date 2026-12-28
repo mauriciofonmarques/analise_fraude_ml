@@ -71,6 +71,11 @@
     .nav-links a { text-decoration: none; color: inherit; transition: color 0.15s; }
     .nav-links a:hover { color: var(--accent-bright); }
 
+    .header-right { display: inline-flex; align-items: center; gap: 10px; flex-wrap: nowrap; }
+    .lang-switch { display: inline-flex; align-items: center; padding: 3px; border-radius: 999px; border: 1px solid var(--border); background: rgba(17, 19, 23, 0.85); }
+    .lang-btn { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; padding: 4px 10px; border-radius: 999px; cursor: pointer; transition: all 0.15s ease; }
+    .lang-btn.active { background: var(--accent-deep); color: var(--accent-bright); }
+    .lang-btn:hover:not(.active) { color: var(--text); }
     .pill {
       font-size: 0.68rem; letter-spacing: 0.11em; text-transform: uppercase;
       padding: 4px 10px; border-radius: 999px; font-weight: 600; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px;
@@ -317,7 +322,13 @@
       <a href="#cap-04">04 Threshold</a>
       <a href="#cap-05">05 SHAP</a>
     </nav>
-    <span id="statusBadge" class="pill pill-accent">Execução Local · 1M Linhas</span>
+    <div class="header-right">
+      <div class="lang-switch" role="group" aria-label="Language">
+        <button type="button" class="lang-btn active" data-lang="pt">PT</button>
+        <button type="button" class="lang-btn" data-lang="en">EN</button>
+      </div>
+      <span id="statusBadge" class="pill pill-accent">Execução Local · 1M Linhas</span>
+    </div>
   </div>
 </header>
 
@@ -1691,6 +1702,101 @@ document.addEventListener("DOMContentLoaded", async () => {
     // Em file:// ou offline, mantém os dados reais de METRICS_FALLBACK sem erro.
   }
 });
+
+// PT / EN Language Switcher (default PT; supports ?lang=en and localStorage)
+(function initI18n() {
+  const MAP_TEXT = {
+    "· Fraude ML": "· Fraud ML",
+    "03 Métricas": "03 Metrics",
+    "Execução Local · 1M Linhas": "Local Run · 1M Rows",
+    "Baseline Histórico": "Historical Baseline",
+    "Estudo de Caso em Machine Learning · LightGBM + StratifiedKFold + SHAP": "Machine Learning Case Study · LightGBM + StratifiedKFold + SHAP",
+    "Explorar o pipeline ↓": "Explore pipeline ↓",
+    "Matriz Dobra 5 & OOF": "Fold 5 & OOF Matrix",
+    "Código no GitHub ↗": "GitHub Code ↗",
+    "Capítulo 01 · Análise Exploratória de Dados": "Chapter 01 · Exploratory Data Analysis",
+    "Capítulo 02 · Comparação com Baselines": "Chapter 02 · Baseline Comparison",
+    "Capítulo 03 · Desempenho Out-of-Fold": "Chapter 03 · Out-of-Fold Performance",
+    "Capítulo 04 · Sensibilidade de Threshold": "Chapter 04 · Threshold Sensitivity",
+    "Capítulo 05 · Explicabilidade & Importância": "Chapter 05 · Explainability & Importance",
+    "Matriz Dobra 5 (Matplotlib)": "Fold 5 Matrix (Matplotlib)",
+    "Matriz OOF Completa (Matplotlib)": "Full OOF Matrix (Matplotlib)",
+    "Curvas ROC & PR (Matplotlib — largura total)": "ROC & PR Curves (Matplotlib — full width)",
+    "Curva de Tradeoff por Threshold (0.1 → 0.9)": "Threshold Tradeoff Curve (0.1 → 0.9)",
+    "Sensibilidade de Threshold (Matplotlib)": "Threshold Sensitivity (Matplotlib)",
+    "Impacto Global Médio |SHAP| (2.002 Amostras)": "Mean Global |SHAP| Impact (2,002 Samples)",
+    "Taxa de Fraude por Indicador Binário": "Fraud Rate by Binary Indicator",
+    "Distribuições Contínuas por Classe": "Continuous Distributions by Class",
+    "Curva ROC (OOF · AUC = 0.999981)": "ROC Curve (OOF · AUC = 0.999981)",
+    "Curva Precision-Recall (OOF · PR-AUC = 0.999804)": "Precision-Recall Curve (OOF · PR-AUC = 0.999804)",
+    "Taxa de Verdadeiros Positivos vs. Taxa de Falsos Positivos.": "True Positive Rate vs. False Positive Rate.",
+    "Métrica crítica sob desbalanceamento extremo (baseline aleatório = 0.0874).": "Critical metric under extreme imbalance (random baseline = 0.0874).",
+    "200.000 transações de validação da quinta dobra.": "200,000 validation transactions from the fifth fold.",
+    "1.000.000 de transações agregadas fora do treino.": "1,000,000 aggregated out-of-fold transactions.",
+    "Como o modelo é quase perfeito (AUC ≈ 1.0000), ambas as curvas encostam nas bordas superiores/laterais.": "Because the model is near-perfect (AUC ≈ 1.0000), both curves hug the top/side edges.",
+    "Evolução de Recall, Precisão e F1-Score sobre as predições OOF.": "Evolution of Recall, Precision, and F1-Score over OOF predictions.",
+    "Impacto operacional de cada limiar na carteira de 1.000.000.": "Operational impact of each threshold across 1,000,000 transactions.",
+    "Magnitude média em log-odds de cada variável na saída do modelo.": "Average log-odds magnitude of each feature on model output.",
+    "Verdadeiro Positivo (Fraude Detectada)": "True Positive (Fraud Detected)",
+    "Falso Positivo (Alarme Indevido)": "False Positive (False Alarm)",
+    "Falso Negativo (Fraude Não Interceptada)": "False Negative (Missed Fraud)",
+    "Probabilidade Prevista": "Predicted Probability",
+    "Base Value (log-odds)": "Base Value (log-odds)",
+    "Caso": "Case",
+    "Figura": "Figure"
+  };
+
+  const HERO_H1_PT = 'Encontrando <span class="serif">agulhas no palheiro</span> sem bloquear o cliente legítimo.';
+  const HERO_H1_EN = 'Finding <span class="serif">needles in the haystack</span> without blocking legitimate customers.';
+  const HERO_LEAD_PT = document.querySelector(".hero-lead") ? document.querySelector(".hero-lead").innerHTML : "";
+  const HERO_LEAD_EN = 'A fraud project cannot rely on a loose <code>fit()</code> and vanity accuracy. Across <strong>1,000,000</strong> simulated transactions (<strong>912,597</strong> legitimate and <strong>87,403</strong> fraud — just <strong>8.74%</strong>), we built a reproducible <code>Pipeline</code> with per-fold preprocessing, honest baseline comparison, threshold analysis, and local explainability via <code>SHAP TreeExplainer</code>.';
+  const TITLE_PT = document.title;
+  const TITLE_EN = "MaurícioLab · Credit Card Fraud Detection (LightGBM + SHAP)";
+
+  const textNodes = [];
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
+    acceptNode(node) {
+      const p = node.parentElement;
+      if (!p || ["SCRIPT", "STYLE", "CODE"].includes(p.tagName)) return NodeFilter.FILTER_REJECT;
+      const t = node.nodeValue.trim();
+      return t && Object.prototype.hasOwnProperty.call(MAP_TEXT, t) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+    }
+  });
+  let n;
+  while ((n = walker.nextNode())) {
+    const raw = n.nodeValue;
+    const trimmed = raw.trim();
+    const lead = raw.slice(0, raw.indexOf(trimmed));
+    const trail = raw.slice(raw.indexOf(trimmed) + trimmed.length);
+    textNodes.push({ node: n, pt: raw, en: lead + MAP_TEXT[trimmed] + trail });
+  }
+
+  function applyLang(lang) {
+    const isEn = lang === "en";
+    document.documentElement.lang = isEn ? "en" : "pt-BR";
+    document.title = isEn ? TITLE_EN : TITLE_PT;
+    document.querySelectorAll(".lang-btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.lang === (isEn ? "en" : "pt"));
+    });
+    textNodes.forEach((item) => { item.node.nodeValue = isEn ? item.en : item.pt; });
+    const h1 = document.querySelector(".hero h1");
+    if (h1) h1.innerHTML = isEn ? HERO_H1_EN : HERO_H1_PT;
+    const lead = document.querySelector(".hero-lead");
+    if (lead && HERO_LEAD_PT) lead.innerHTML = isEn ? HERO_LEAD_EN : HERO_LEAD_PT;
+    try { localStorage.setItem("mauriciolab_lang", isEn ? "en" : "pt"); } catch (_e) {}
+    const url = new URL(window.location.href);
+    if (isEn) url.searchParams.set("lang", "en"); else url.searchParams.delete("lang");
+    window.history.replaceState({}, "", url.toString());
+  }
+
+  document.querySelectorAll(".lang-btn").forEach((b) => {
+    b.addEventListener("click", () => applyLang(b.dataset.lang));
+  });
+
+  const qLang = new URLSearchParams(window.location.search).get("lang");
+  const saved = (() => { try { return localStorage.getItem("mauriciolab_lang"); } catch (_e) { return null; } })();
+  if (qLang === "en" || (!qLang && saved === "en")) applyLang("en");
+})();
 </script>
 </body>
 </html>
