@@ -8,9 +8,10 @@
 
 Projeto ponta a ponta de Machine Learning para detecção de transações fraudulentas em cartões de crédito com extremo desbalanceamento de classes (**8,74%** de fraudes em **1.000.000** de registros), utilizando `Pipeline` e `ColumnTransformer` do Scikit-learn, `LGBMClassifier` com ponderação por dobra (`scale_pos_weight` calculado estritamente sobre `y_train`), validação cruzada estratificada (`StratifiedKFold`), comparação com baselines, explicabilidade via `SHAP TreeExplainer` e serialização com `joblib`.
 
+- **Infográfico interativo (ao vivo):** [mauriciofonmarques.github.io/analise_fraude_ml](https://mauriciofonmarques.github.io/analise_fraude_ml/)
 - **Notebook principal:** [`classificador_transacoes.ipynb`](classificador_transacoes.ipynb)
 - **Módulo de pipeline e inferência:** [`src/fraud_pipeline.py`](src/fraud_pipeline.py) e [`src/predict.py`](src/predict.py)
-- **Resumo visual (GitHub Pages / HTML):** [`docs/index.html`](docs/index.html) e [`Resumo.html`](Resumo.html)
+- **Código do resumo visual:** [`docs/index.html`](docs/index.html) e [`Resumo.html`](Resumo.html)
 
 ---
 
