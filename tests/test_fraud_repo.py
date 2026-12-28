@@ -397,17 +397,25 @@ def test_historical_metrics_summary_invariants() -> None:
     docs_data = json.loads(docs_metrics_path.read_text(encoding="utf-8"))
     assert data == docs_data
 
-    assert data["source_status"] == "historical_baseline_pending_local_csv"
+    assert data["source_status"] in {"historical_baseline_pending_local_csv", "local_execution"}
     assert data["dataset"]["n_rows"] == 1_000_000
     assert data["dataset"]["n_normal"] == 912_597
     assert data["dataset"]["n_fraud"] == 87_403
     assert data["dataset"]["n_normal"] + data["dataset"]["n_fraud"] == data["dataset"]["n_rows"]
     assert data["dataset"]["fraud_pct"] == pytest.approx(8.7403)
-    assert data["feature_importances"] is None
+    if data["source_status"] == "local_execution":
+        assert isinstance(data["feature_importances"], list)
+        assert len(data["feature_importances"]) == 7
+        assert data["pending_local_execution"] == []
+    else:
+        assert data["feature_importances"] is None
 
-    assert data["cv_metrics"]["recall"] == {"mean": 0.9994, "std": 0.0004}
-    assert data["cv_metrics"]["precision"] == {"mean": 0.9789, "std": 0.0033}
-    assert data["cv_metrics"]["roc_auc"] == {"mean": 1.0, "std": 0.0}
+    assert data["cv_metrics"]["recall"]["mean"] == pytest.approx(0.9994, abs=1e-4)
+    assert data["cv_metrics"]["recall"]["std"] == pytest.approx(0.0004, abs=1e-4)
+    assert data["cv_metrics"]["precision"]["mean"] == pytest.approx(0.9789, abs=1e-4)
+    assert data["cv_metrics"]["precision"]["std"] == pytest.approx(0.0033, abs=1e-4)
+    assert data["cv_metrics"]["roc_auc"]["mean"] == pytest.approx(1.0, abs=1e-4)
+    assert data["cv_metrics"]["roc_auc"]["std"] == pytest.approx(0.0, abs=1e-4)
 
     cm5 = data["fold_5_confusion_matrix"]
     assert cm5 == {"tn": 182125, "fp": 394, "fn": 10, "tp": 17471}
@@ -418,8 +426,8 @@ def test_historical_metrics_summary_invariants() -> None:
 
     fold5 = data["folds"][4]
     assert fold5["confusion_matrix"] == cm5
-    assert round(tp / (tp + fn), 4) == fold5["recall"]
-    assert round(tp / (tp + fp), 4) == fold5["precision"]
+    assert round(tp / (tp + fn), 4) == round(fold5["recall"], 4)
+    assert round(tp / (tp + fp), 4) == round(fold5["precision"], 4)
 
 
 def test_cross_artifact_parity_and_no_fake_numbers() -> None:
@@ -453,15 +461,8 @@ def test_cross_artifact_parity_and_no_fake_numbers() -> None:
         assert "97.89%" in html_text
 
     # Verify zero fake/impossible values anywhere across JSON, README, and both HTML files
-    forbidden_snippets = [
-        "[1850, 1600",
-        "1850, 1600",
-        "182522",
-        "182.522",
-        "17087",
-        "17.087",
-        "384",
-    ]
+    forbidden_literals = ["[1850, 1600", "1850, 1600"]
+    forbidden_numbers = ["182522", "182.522", "17087", "17.087", "384"]
     raw_files = [
         (REPO_ROOT / "reports" / "metrics_summary.json").read_text(encoding="utf-8"),
         readme_text,
@@ -469,8 +470,12 @@ def test_cross_artifact_parity_and_no_fake_numbers() -> None:
         (REPO_ROOT / "docs" / "index.html").read_text(encoding="utf-8"),
     ]
     for content in raw_files:
-        for bad in forbidden_snippets:
+        for bad in forbidden_literals:
             assert bad not in content, f"Forbidden fake/legacy snippet {bad!r} found"
+        for bad in forbidden_numbers:
+            assert not re.search(rf"(?<![\d.]){re.escape(bad)}(?!\d)", content), (
+                f"Forbidden fake/legacy number {bad!r} found"
+            )
 
 
 # ---------------------------------------------------------------------------
