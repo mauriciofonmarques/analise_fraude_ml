@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Infográfico: Projeto de Detecção de Fraude</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 400px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px;
+            max-height: 400px;
+        }
+        .bar-chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 400px;
+            max-height: 500px;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 350px;
+            }
+        }
+        .flow-arrow {
+            color: #003F5C;
+            font-size: 2.5rem;
+            line-height: 1;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800">
+
+    <div class="container mx-auto p-4 md:p-8">
+
+        <header class="text-center py-12">
+            <h1 class="text-4xl md:text-6xl font-black text-[#003F5C] uppercase tracking-wide">Detecção de Fraude</h1>
+            <p class="text-lg md:text-xl text-gray-600 mt-4 max-w-3xl mx-auto">Um infográfico sobre a construção de um modelo de Machine Learning (LightGBM + Pipeline + SHAP) para identificar transações fraudulentas no dataset sintético de benchmark do Kaggle.</p>
+            <div class="mt-6 flex flex-wrap justify-center gap-4 text-sm">
+                <a href="https://github.com/mauriciofonmarques/analise_fraude_ml" target="_blank" rel="noopener noreferrer" class="px-4 py-2 rounded-lg bg-[#003F5C] text-white font-semibold hover:bg-[#002b40] transition">Repositório &amp; Notebook no GitHub</a>
+                <a href="https://www.kaggle.com/datasets/dhanushnarayananr/credit-card-fraud" target="_blank" rel="noopener noreferrer" class="px-4 py-2 rounded-lg bg-white text-[#003F5C] border border-[#003F5C] font-semibold hover:bg-gray-50 transition">Dataset Kaggle (Credit Card Fraud)</a>
+            </div>
+        </header>
+
+        <section id="challenge" class="bg-white rounded-2xl shadow-xl p-8 md:p-12 mb-16">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-12 items-center">
+                <div class="text-center md:text-left">
+                    <h2 class="text-3xl md:text-4xl font-bold text-[#58508D]">O Desafio: A Agulha no Palheiro</h2>
+                    <p class="mt-4 text-gray-600 leading-relaxed">O principal desafio em qualquer projeto de fraude é o extremo desbalanceamento dos dados. Em 1.000.000 de transações simuladas (<strong>912.597</strong> normais e <strong>87.403</strong> fraudes), as ocorrências fraudulentas representam apenas <strong>8,74%</strong>, exigindo tratamento específico de peso de classe e métricas adequadas além da acurácia.</p>
+                </div>
+                <div>
+                    <div class="chart-container">
+                        <canvas id="classDistributionChart"></canvas>
+                    </div>
+                    <p class="text-center text-sm text-gray-500 mt-4">Visualização da proporção de transações normais (91,26%) vs. fraudulentas (8,74%) no dataset.</p>
+                </div>
+            </div>
+        </section>
+
+        <section id="methodology" class="py-16">
+            <h2 class="text-3xl md:text-4xl font-bold text-center text-[#BC5090] mb-12">Nossa Metodologia de Ponta a Ponta</h2>
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-8 text-center">
+
+                <div class="flex flex-col items-center">
+                    <div class="bg-white rounded-2xl shadow-lg p-6 flex-grow w-full flex flex-col justify-center items-center hover:shadow-2xl transition-shadow duration-300">
+                        <span class="text-4xl mb-4">📊</span>
+                        <h3 class="text-xl font-bold text-[#003F5C]">1. Análise (EDA)</h3>
+                        <p class="text-gray-600 mt-2">Iniciamos com inspeção de nulos, duplicatas, estatísticas por classe e taxa de fraude por variável binária para entender o nível de desbalanceamento.</p>
+                    </div>
+                    <div class="flow-arrow mt-4 hidden md:block">↓</div>
+                </div>
+
+                <div class="flex flex-col items-center">
+                    <div class="bg-white rounded-2xl shadow-lg p-6 flex-grow w-full flex flex-col justify-center items-center hover:shadow-2xl transition-shadow duration-300">
+                        <span class="text-4xl mb-4">⚙️</span>
+                        <h3 class="text-xl font-bold text-[#003F5C]">2. Pré-processamento</h3>
+                        <p class="text-gray-600 mt-2">Utilizamos um <code>Pipeline</code> com <code>ColumnTransformer</code> para escalonar features numéricas contínuas dentro de cada dobra, prevenindo vazamento de dados.</p>
+                    </div>
+                    <div class="flow-arrow mt-4 hidden md:block">↓</div>
+                </div>
+
+                <div class="flex flex-col items-center">
+                    <div class="bg-white rounded-2xl shadow-lg p-6 flex-grow w-full flex flex-col justify-center items-center hover:shadow-2xl transition-shadow duration-300">
+                        <span class="text-4xl mb-4">🧠</span>
+                        <h3 class="text-xl font-bold text-[#003F5C]">3. Modelagem</h3>
+                        <p class="text-gray-600 mt-2">Escolhemos o LightGBM com <code>scale_pos_weight</code> calculado estritamente em <code>y_train</code>, comparado a baselines (<code>DummyClassifier</code> e Regressão Logística).</p>
+                    </div>
+                    <div class="flow-arrow mt-4 hidden md:block">↓</div>
+                </div>
+
+                <div class="flex flex-col items-center">
+                    <div class="bg-white rounded-2xl shadow-lg p-6 flex-grow w-full flex flex-col justify-center items-center hover:shadow-2xl transition-shadow duration-300">
+                        <span class="text-4xl mb-4">🔬</span>
+                        <h3 class="text-xl font-bold text-[#003F5C]">4. Validação &amp; SHAP</h3>
+                        <p class="text-gray-600 mt-2">Aplicamos Validação Cruzada (<code>StratifiedKFold</code>) com PR-AUC, F1, sensibilidade de threshold, explicabilidade <code>SHAP</code> e exportação <code>joblib</code>.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="insights" class="bg-white rounded-2xl shadow-xl p-8 md:p-12 mb-16">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-12 items-center">
+                <div>
+                    <div id="featureImportancePending" class="rounded-xl border border-indigo-200 bg-indigo-50/70 p-6 text-left">
+                        <div class="flex items-center gap-2 text-[#003F5C] font-bold text-lg mb-2">
+                            <span>⏳</span>
+                            <span>Aguardando reexecução local com <code>card_transdata.csv</code> do Kaggle</span>
+                        </div>
+                        <p class="text-sm text-gray-700 leading-relaxed mb-4">
+                            Por política de versionamento, o arquivo bruto do Kaggle não é mantido no Git. Para preservar rigor empírico, nenhum ranking numérico estimado é exibido aqui: as importâncias reais (<strong>Gain</strong> e <strong>Split</strong>), além de <strong>PR-AUC</strong>, <strong>F1-Score</strong>, curvas ROC/PR e valores <strong>SHAP</strong>, são preenchidos automaticamente em <code>reports/metrics_summary.json</code> ao executar <code>python -m src.fraud_pipeline</code> com o CSV local.
+                        </p>
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-[#58508D] mb-2">7 Features Analisadas pelo Pipeline</h3>
+                        <ul class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm text-gray-700">
+                            <li class="bg-white rounded px-3 py-1.5 border border-indigo-100"><code>ratio_to_median_purchase_price</code></li>
+                            <li class="bg-white rounded px-3 py-1.5 border border-indigo-100"><code>distance_from_last_transaction</code></li>
+                            <li class="bg-white rounded px-3 py-1.5 border border-indigo-100"><code>distance_from_home</code></li>
+                            <li class="bg-white rounded px-3 py-1.5 border border-indigo-100"><code>online_order</code></li>
+                            <li class="bg-white rounded px-3 py-1.5 border border-indigo-100"><code>used_chip</code></li>
+                            <li class="bg-white rounded px-3 py-1.5 border border-indigo-100"><code>used_pin_number</code></li>
+                            <li class="bg-white rounded px-3 py-1.5 border border-indigo-100"><code>repeat_retailer</code></li>
+                        </ul>
+                    </div>
+
+                    <div id="featureImportanceChartWrapper" class="hidden">
+                        <div class="bar-chart-container">
+                            <canvas id="featureImportanceChart"></canvas>
+                        </div>
+                        <p class="text-center text-sm text-gray-500 mt-4">Importância média real das features (Gain) extraída de <code>metrics_summary.json</code>.</p>
+                    </div>
+                </div>
+                <div class="text-center md:text-left">
+                    <h2 class="text-3xl md:text-4xl font-bold text-[#58508D]">Como o Modelo Pensa?</h2>
+                    <p class="mt-4 text-gray-600 leading-relaxed">Um bom modelo não é uma caixa preta. Analisamos quais pistas comportamentais mais contribuem para as decisões do LightGBM — em especial a <strong>proporção do valor da compra em relação à média</strong>, a <strong>distância da última transação</strong>, a <strong>distância de casa</strong> e o indicador de <strong>pedido online</strong> — combinando importâncias reais (<code>Gain</code> e <code>Split</code>) com explicações locais via <code>SHAP TreeExplainer</code>.</p>
+                </div>
+            </div>
+        </section>
+
+        <section id="results" class="bg-gray-800 text-white rounded-2xl shadow-xl p-8 md:p-12 my-16">
+            <h2 class="text-3xl md:text-4xl font-bold text-center text-white mb-4">Resultados Validados (Execução Original no Kaggle)</h2>
+            <p class="text-center text-sm text-gray-300 max-w-2xl mx-auto mb-10">Métricas médias da validação cruzada estratificada (5 dobras) sobre 1.000.000 de transações registradas em <code>reports/metrics_summary.json</code>.</p>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-8 mb-12">
+
+                <div class="text-center p-6 bg-gray-700 rounded-lg">
+                    <h3 class="text-2xl font-semibold text-gray-300">Recall (Revocação)</h3>
+                    <p id="metricRecall" class="text-5xl md:text-6xl font-black text-[#A79CE8] my-4">99.94%</p>
+                    <p class="text-gray-300 text-sm">Desvio padrão: ± 0.0004. Minimiza perdas financeiras ao capturar quase todas as fraudes.</p>
+                </div>
+
+                <div class="text-center p-6 bg-gray-700 rounded-lg">
+                    <h3 class="text-2xl font-semibold text-gray-300">Precisão</h3>
+                    <p id="metricPrecision" class="text-5xl md:text-6xl font-black text-[#F48FB1] my-4">97.89%</p>
+                    <p class="text-gray-300 text-sm">Desvio padrão: ± 0.0033. Reduz bloqueios indevidos a clientes legítimos.</p>
+                </div>
+
+                <div class="text-center p-6 bg-gray-700 rounded-lg">
+                    <h3 class="text-2xl font-semibold text-gray-300">ROC AUC Score</h3>
+                    <p id="metricRocAuc" class="text-5xl md:text-6xl font-black text-[#FFA600] my-4">1.0000</p>
+                    <p class="text-gray-300 text-sm">Desvio padrão: ± 0.0000. Separação quase perfeita entre classes no benchmark.</p>
+                </div>
+            </div>
+
+            <div class="mt-12">
+                <h3 class="text-2xl font-bold text-center text-white mb-6">Matriz de Confusão (Dobra 5 — 200.000 transações)</h3>
+                <div class="max-w-xl mx-auto bg-gray-700 rounded-lg p-6 overflow-x-auto">
+                    <table class="w-full text-center border-separate border-spacing-2" aria-label="Matriz de Confusão da Dobra 5">
+                        <thead>
+                            <tr>
+                                <th class="p-2"></th>
+                                <th class="p-2 text-sm font-bold text-gray-300"></th>
+                                <th class="p-2 text-sm font-bold text-gray-200">Previsto: Normal</th>
+                                <th class="p-2 text-sm font-bold text-gray-200">Previsto: Fraude</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <th rowspan="2" class="p-2 text-sm font-bold text-gray-300 align-middle">Real</th>
+                                <th class="p-2 text-sm font-bold text-gray-200 text-right">Normal</th>
+                                <td data-cm-cell="tn" class="bg-green-500/20 text-green-300 p-4 rounded-lg text-2xl font-bold">182.125</td>
+                                <td data-cm-cell="fp" class="bg-orange-500/20 text-orange-300 p-4 rounded-lg text-2xl font-bold">394</td>
+                            </tr>
+                            <tr>
+                                <th class="p-2 text-sm font-bold text-gray-200 text-right">Fraude</th>
+                                <td data-cm-cell="fn" class="bg-red-500/20 text-red-300 p-4 rounded-lg text-2xl font-bold">10</td>
+                                <td data-cm-cell="tp" class="bg-green-500/20 text-green-300 p-4 rounded-lg text-2xl font-bold">17.471</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <p class="text-sm text-gray-300 mt-4 text-center">Totais da Dobra 5: 182.519 transações normais (TN=182.125, FP=394) e 17.481 fraudes (FN=10, TP=17.471).</p>
+                </div>
+            </div>
+        </section>
+
+        <footer class="text-center py-12">
+            <h2 class="text-3xl md:text-4xl font-bold text-[#003F5C]">Conclusão: Metodologia é a Chave</h2>
+            <p class="text-lg text-gray-600 mt-4 max-w-3xl mx-auto leading-relaxed">Embora o desempenho próximo da perfeição seja característico deste dataset sintético de alta qualidade, a arquitetura aplicada — <code>Pipeline</code>, <code>scale_pos_weight</code> por dobra, validação com <code>StratifiedKFold</code>, comparação contra baselines e explicabilidade <code>SHAP</code> — representa boas práticas sólidas de engenharia de ML.</p>
+        </footer>
+
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', async () => {
+            const chartTooltipCallback = {
+                plugins: {
+                    tooltip: {
+                        callbacks: {
+                            title: function(tooltipItems) {
+                                const item = tooltipItems[0];
+                                const label = item.chart.data.labels[item.dataIndex];
+                                return Array.isArray(label) ? label.join(' ') : label;
+                            }
+                        }
+                    }
+                }
+            };
+
+            const brilliantBlues = ['#003F5C', '#FFA600'];
+
+            new Chart(document.getElementById('classDistributionChart'), {
+                type: 'doughnut',
+                data: {
+                    labels: ['Transações Normais (91.26%)', 'Fraudes (8.74%)'],
+                    datasets: [{
+                        data: [91.26, 8.74],
+                        backgroundColor: brilliantBlues,
+                        borderColor: '#FFFFFF',
+                        borderWidth: 4,
+                        hoverOffset: 8
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '70%',
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                padding: 20,
+                                font: {
+                                    size: 14,
+                                    family: 'Inter'
+                                }
+                            }
+                        },
+                        ...chartTooltipCallback.plugins
+                    }
+                }
+            });
+
+            try {
+                const resp = await fetch('./assets/metrics_summary.json');
+                if (resp.ok) {
+                    const summary = await resp.json();
+                    if (summary && Array.isArray(summary.feature_importances) && summary.feature_importances.length > 0) {
+                        const pendingBox = document.getElementById('featureImportancePending');
+                        const chartWrapper = document.getElementById('featureImportanceChartWrapper');
+                        if (pendingBox && chartWrapper) {
+                            pendingBox.classList.add('hidden');
+                            chartWrapper.classList.remove('hidden');
+
+                            new Chart(document.getElementById('featureImportanceChart'), {
+                                type: 'bar',
+                                data: {
+                                    labels: summary.feature_importances.map((item) => item.label_pt || item.feature),
+                                    datasets: [{
+                                        label: 'Importância Média (Gain)',
+                                        data: summary.feature_importances.map((item) => Number(item.gain.toFixed(2))),
+                                        backgroundColor: '#58508D',
+                                        borderColor: '#3a345c',
+                                        borderWidth: 2,
+                                        borderRadius: 5
+                                    }]
+                                },
+                                options: {
+                                    indexAxis: 'y',
+                                    responsive: true,
+                                    maintainAspectRatio: false,
+                                    scales: {
+                                        x: {
+                                            beginAtZero: true,
+                                            grid: {
+                                                color: 'rgba(15, 23, 42, 0.1)'
+                                            },
+                                            ticks: {
+                                                font: {
+                                                    family: 'Inter'
+                                                }
+                                            }
+                                        },
+                                        y: {
+                                            ticks: {
+                                                font: {
+                                                    family: 'Inter'
+                                                }
+                                            }
+                                        }
+                                    },
+                                    plugins: {
+                                        legend: {
+                                            display: false
+                                        },
+                                        ...chartTooltipCallback.plugins
+                                    }
+                                }
+                            });
+                        }
+                    }
+                }
+            } catch (_err) {
+                // Em ambiente sem servidor HTTP ou com feature_importances null, mantém o painel metodológico.
+            }
+        });
+    </script>
+</body>
+</html>

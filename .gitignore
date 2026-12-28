@@ -1,0 +1,25 @@
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Python cache & pytest
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Raw datasets (reference-only policy: never commit Kaggle CSV)
+card_transdata.csv
+*.csv
+
+# Serialized model artifacts
+artifacts/*.joblib
+*.joblib
+
+# OS / Editor
+.DS_Store
+Thumbs.db

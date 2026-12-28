@@ -1,0 +1,99 @@
+{
+  "source_status": "historical_baseline_pending_local_csv",
+  "dataset": {
+    "name": "Credit Card Fraud (Dhanush Narayanan - Kaggle)",
+    "kaggle_url": "https://www.kaggle.com/datasets/dhanushnarayananr/credit-card-fraud",
+    "nature": "synthetic_simulated_benchmark",
+    "n_rows": 1000000,
+    "n_cols": 8,
+    "n_normal": 912597,
+    "n_fraud": 87403,
+    "fraud_pct": 8.7403,
+    "features": [
+      "distance_from_home",
+      "distance_from_last_transaction",
+      "ratio_to_median_purchase_price",
+      "repeat_retailer",
+      "used_chip",
+      "used_pin_number",
+      "online_order"
+    ]
+  },
+  "cv_metrics": {
+    "recall": {
+      "mean": 0.9994,
+      "std": 0.0004
+    },
+    "precision": {
+      "mean": 0.9789,
+      "std": 0.0033
+    },
+    "roc_auc": {
+      "mean": 1.0,
+      "std": 0.0
+    },
+    "f1": null,
+    "pr_auc": null
+  },
+  "folds": [
+    {
+      "fold": 1,
+      "recall": 0.9996,
+      "precision": 0.9769,
+      "roc_auc": 1.0
+    },
+    {
+      "fold": 2,
+      "recall": 0.9997,
+      "precision": 0.9761,
+      "roc_auc": 1.0
+    },
+    {
+      "fold": 3,
+      "recall": 0.9998,
+      "precision": 0.9853,
+      "roc_auc": 1.0
+    },
+    {
+      "fold": 4,
+      "recall": 0.9987,
+      "precision": 0.9783,
+      "roc_auc": 1.0
+    },
+    {
+      "fold": 5,
+      "recall": 0.9994,
+      "precision": 0.9779,
+      "roc_auc": 1.0,
+      "confusion_matrix": {
+        "tn": 182125,
+        "fp": 394,
+        "fn": 10,
+        "tp": 17471
+      }
+    }
+  ],
+  "fold_5_confusion_matrix": {
+    "tn": 182125,
+    "fp": 394,
+    "fn": 10,
+    "tp": 17471
+  },
+  "oof_confusion_matrix": null,
+  "feature_importances": null,
+  "baselines": null,
+  "threshold_sensitivity": null,
+  "shap": null,
+  "pending_local_execution": [
+    "EDA detalhada (nulos, duplicatas, describe e taxas por variável binária)",
+    "Baselines comparativos (DummyClassifier e LogisticRegression balanced)",
+    "PR-AUC (average_precision_score) e F1-Score por dobra e OOF",
+    "Matriz de confusão agregada Out-Of-Fold (1.000.000 amostras)",
+    "Curvas ROC e Precision-Recall OOF (reports/figures/roc_pr_curves.png)",
+    "Sensibilidade de threshold [0.1, 0.3, 0.5, 0.7, 0.9]",
+    "Importância real das 7 features (Gain e Split médios nas 5 dobras)",
+    "Explicabilidade SHAP TreeExplainer (beeswarm + casos individuais TP/FP/FN)",
+    "Exportação do pipeline treinado em artifacts/fraud_pipeline.joblib"
+  ],
+  "reproduction_command": "python -m src.fraud_pipeline"
+}
