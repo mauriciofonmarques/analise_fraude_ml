@@ -1,329 +1,1696 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Infográfico: Projeto de Detecção de Fraude</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap" rel="stylesheet">
-    <style>
-        body {
-            font-family: 'Inter', sans-serif;
-        }
-        .chart-container {
-            position: relative;
-            width: 100%;
-            max-width: 400px;
-            margin-left: auto;
-            margin-right: auto;
-            height: 300px;
-            max-height: 400px;
-        }
-        .bar-chart-container {
-            position: relative;
-            width: 100%;
-            max-width: 600px;
-            margin-left: auto;
-            margin-right: auto;
-            height: 400px;
-            max-height: 500px;
-        }
-        @media (min-width: 768px) {
-            .chart-container {
-                height: 350px;
-            }
-        }
-        .flow-arrow {
-            color: #003F5C;
-            font-size: 2.5rem;
-            line-height: 1;
-        }
-    </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MaurícioLab · Detecção de Fraude em Cartões (LightGBM + SHAP)</title>
+  <meta name="description" content="Auditoria técnica e infográfico interativo de detecção de fraude em 1.000.000 de transações com LightGBM, StratifiedKFold, baselines e explicabilidade SHAP." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      /* Sleek Dark Graphite & Steel Blue Editorial Palette */
+      --bg: #111317;
+      --surface: #181b21;
+      --card: rgba(28, 32, 39, 0.92);
+      --border: rgba(226, 232, 240, 0.13);
+      --border-accent: rgba(56, 189, 248, 0.44);
+      --border-alert: rgba(239, 68, 68, 0.46);
+      --text: #f1f5f9;
+      --muted: #9aa4b2;
+      --bone: #dce2ea;
+      --accent: #38bdf8;
+      --accent-bright: #7dd3fc;
+      --accent-deep: rgba(56, 189, 248, 0.18);
+      --alert: #ef4444;
+      --alert-bright: #f87171;
+      --alert-deep: rgba(239, 68, 68, 0.16);
+      --ok: #94a3b8;
+      --ok-bright: #cbd5e1;
+      --ok-deep: rgba(148, 163, 184, 0.18);
+      --font-sans: 'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-serif: 'Instrument Serif', Georgia, serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; background: var(--bg); color: var(--text); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+    body { background: var(--bg); color: var(--text); line-height: 1.65; overflow-x: hidden; position: relative; }
+    .hidden { display: none !important; }
+    .container { max-width: 1120px; margin: 0 auto; padding: 0 24px; position: relative; z-index: 2; }
+    .serif { font-family: var(--font-serif); font-style: italic; font-weight: 400; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.82rem; color: var(--accent-bright); }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.86em; color: var(--accent-bright); background: rgba(56, 189, 248, 0.10); border: 1px solid rgba(56, 189, 248, 0.20); padding: 1px 6px; border-radius: 5px; }
+
+    /* Atmospheric Overlays */
+    #bg-canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 0; pointer-events: none; opacity: 0.65; }
+    .film-grain {
+      position: fixed; inset: 0; z-index: 1; pointer-events: none; opacity: 0.045;
+      background-image: radial-gradient(rgba(244, 244, 241, 0.8) 0.5px, transparent 0.5px);
+      background-size: 3px 3px;
+    }
+    .vignette {
+      position: fixed; inset: 0; z-index: 1; pointer-events: none;
+      background: radial-gradient(ellipse at center, transparent 40%, rgba(2, 4, 3, 0.78) 100%);
+    }
+
+    /* Fixed Glass Header */
+    .top-header {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 50;
+      backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      background: rgba(6, 9, 7, 0.80);
+      border-bottom: 1px solid var(--border);
+    }
+    .header-inner { display: flex; align-items: center; justify-content: space-between; height: 68px; gap: 16px; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: -0.03em; font-size: 1.06rem; text-decoration: none; color: var(--text); white-space: nowrap; }
+    .brand-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent-bright); box-shadow: 0 0 14px var(--accent); animation: pulse 2.6s ease-in-out infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(1.3); } }
+
+    .nav-links { display: flex; align-items: center; gap: 18px; font-size: 0.84rem; color: var(--muted); flex-wrap: wrap; }
+    .nav-links a { text-decoration: none; color: inherit; transition: color 0.15s; }
+    .nav-links a:hover { color: var(--accent-bright); }
+
+    .pill {
+      font-size: 0.68rem; letter-spacing: 0.11em; text-transform: uppercase;
+      padding: 4px 10px; border-radius: 999px; font-weight: 600; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .pill-accent { border: 1px solid var(--border-accent); color: var(--accent-bright); background: var(--accent-deep); }
+    .pill-alert { border: 1px solid var(--border-alert); color: var(--alert-bright); background: var(--alert-deep); }
+    .pill-ok { border: 1px solid rgba(110, 231, 183, 0.36); color: var(--ok-bright); background: var(--ok-deep); }
+    .pill-bw { border: 1px solid rgba(244, 244, 241, 0.24); color: var(--bone); background: rgba(244, 244, 241, 0.06); }
+
+    /* Hero */
+    .hero {
+      position: relative; min-height: 94vh; padding: 132px 0 72px; display: flex; align-items: center;
+      background:
+        radial-gradient(760px 420px at 80% 18%, rgba(56, 189, 248, 0.20), transparent 72%),
+        radial-gradient(620px 360px at 14% 82%, rgba(239, 68, 68, 0.11), transparent 70%);
+      border-bottom: 1px solid var(--border);
+      overflow: hidden;
+    }
+    .hero-backdrop {
+      position: absolute; inset: 0; z-index: 1; pointer-events: none;
+      opacity: 0.18; filter: blur(1.2px);
+      background-image:
+        linear-gradient(to right, rgba(244, 244, 241, 0.06) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(244, 244, 241, 0.06) 1px, transparent 1px);
+      background-size: 64px 64px;
+      mask-image: radial-gradient(circle at 65% 45%, black 15%, transparent 78%);
+    }
+    .kicker { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.18em; color: var(--accent-bright); font-weight: 600; margin-bottom: 18px; }
+    .hero h1 { font-size: clamp(2.5rem, 5.5vw, 4.5rem); line-height: 1.04; letter-spacing: -0.03em; font-weight: 700; max-width: 920px; text-shadow: 0 8px 40px rgba(0, 0, 0, 0.65); }
+    .hero h1 .serif { font-size: 1.12em; color: var(--accent-bright); }
+    .hero-lead { color: #c4ccc7; font-size: 1.10rem; max-width: 760px; margin-top: 22px; }
+    .cta-row { display: flex; gap: 12px; align-items: center; margin-top: 32px; flex-wrap: wrap; }
+    .btn-primary {
+      background: var(--accent); color: #060907; font-weight: 700; font-size: 0.92rem;
+      padding: 12px 24px; border-radius: 999px; text-decoration: none; transition: transform 0.15s, background 0.15s, box-shadow 0.15s;
+      box-shadow: 0 0 28px rgba(56, 189, 248, 0.25);
+    }
+    .btn-primary:hover { background: var(--accent-bright); transform: translateY(-1px); }
+    .btn-ghost {
+      color: var(--bone); border: 1px solid var(--border); font-size: 0.88rem;
+      padding: 11px 20px; border-radius: 999px; text-decoration: none; backdrop-filter: blur(8px); transition: border-color 0.15s, color 0.15s;
+    }
+    .btn-ghost:hover { border-color: var(--accent-bright); color: var(--accent-bright); }
+
+    .hero-stats {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 14px; margin-top: 52px; padding-top: 28px; border-top: 1px solid var(--border);
+    }
+    .stat-num { font-size: 1.85rem; font-weight: 700; letter-spacing: -0.03em; color: var(--text); }
+    .stat-num.accent { color: var(--accent-bright); }
+    .stat-num.alert { color: var(--alert-bright); }
+    .stat-num.ok { color: var(--ok-bright); }
+    .stat-label { color: var(--muted); font-size: 0.8rem; margin-top: 2px; }
+
+    /* Ticker Ribbon */
+    .ticker-wrap {
+      position: relative; z-index: 2; overflow: hidden; border-bottom: 1px solid var(--border);
+      background: rgba(14, 11, 8, 0.92); padding: 10px 0;
+    }
+    .ticker {
+      display: flex; gap: 42px; white-space: nowrap; font-size: 0.78rem;
+      letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted);
+      animation: marquee 38s linear infinite;
+    }
+    .ticker span strong { color: var(--accent-bright); font-weight: 600; }
+    @keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+
+    /* Pipeline Timeline Acts */
+    .timeline { padding: 64px 0; border-bottom: 1px solid var(--border); background: rgba(14, 11, 8, 0.76); position: relative; z-index: 2; }
+    .timeline-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-top: 24px; }
+    .act-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 20px;
+      backdrop-filter: blur(8px); transition: border-color 0.2s, transform 0.2s;
+    }
+    .act-card:hover { border-color: var(--border-accent); transform: translateY(-2px); }
+    .act-year { color: var(--accent-bright); font-weight: 700; font-size: 0.76rem; letter-spacing: 0.1em; text-transform: uppercase; }
+    .act-title { font-weight: 600; font-size: 1.05rem; margin: 6px 0; color: var(--text); }
+    .act-text { color: var(--muted); font-size: 0.88rem; }
+
+    /* Chapters */
+    .chapter { padding: 84px 0; border-bottom: 1px solid var(--border); position: relative; z-index: 2; }
+    .chapter:nth-of-type(even) { background: rgba(14, 11, 8, 0.60); }
+    .ch-num { font-size: 0.76rem; color: var(--accent-bright); letter-spacing: 0.18em; text-transform: uppercase; font-weight: 700; }
+    .ch-title { font-size: clamp(1.85rem, 3.2vw, 2.75rem); line-height: 1.12; letter-spacing: -0.025em; margin-top: 8px; }
+    .ch-title .serif { color: var(--bone); font-size: 1.12em; text-decoration: underline; text-decoration-color: var(--border-accent); text-underline-offset: 6px; }
+    .ch-story { max-width: 780px; margin-top: 16px; color: #c7cfc9; font-size: 1.02rem; }
+    .ch-story p + p { margin-top: 12px; }
+    .insight-callout {
+      margin-top: 22px; padding: 16px 20px; border-left: 3px solid var(--accent);
+      background: rgba(56, 189, 248, 0.10); border-radius: 0 10px 10px 0;
+      max-width: 820px; font-size: 0.94rem; color: var(--text);
+      backdrop-filter: blur(6px);
+    }
+    .insight-callout strong { color: var(--accent-bright); }
+    .insight-callout.alert-box {
+      border-left-color: var(--alert);
+      background: rgba(239, 68, 68, 0.10);
+    }
+    .insight-callout.alert-box strong { color: var(--alert-bright); }
+
+    /* Viz Grid & Cards */
+    .viz-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(460px, 1fr)); gap: 18px; margin-top: 28px; }
+    .viz-grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; margin-top: 28px; }
+    .viz-grid > *, .viz-grid-3 > *, .cm-split > *, .timeline-grid > *, .kpi-grid > * { min-width: 0; }
+    .viz-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 20px;
+      position: relative; display: flex; flex-direction: column; gap: 10px; min-width: 0;
+    }
+    .viz-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: nowrap; }
+    .viz-head .pill { white-space: nowrap; flex-shrink: 0; }
+    .viz-card h3 { font-size: 0.98rem; font-weight: 600; color: var(--text); margin-bottom: 2px; }
+    .viz-cap { font-size: 0.80rem; color: var(--muted); }
+    .chart-box { position: relative; width: 100%; height: 310px; }
+    .chart-box-tall { position: relative; width: 100%; height: 350px; }
+
+    /* Framed Matplotlib PNGs on Dark Theme */
+    .figure-frame {
+      background: #f4f4f1; border-radius: 10px; padding: 8px; border: 1px solid var(--border); overflow: hidden;
+    }
+    .figure-frame img { display: block; width: 100%; height: auto; border-radius: 6px; }
+
+    /* Metric Strip */
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 14px; margin-top: 28px; }
+    .kpi-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 18px;
+    }
+    .kpi-title { font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); font-weight: 600; }
+    .kpi-value { font-size: 2.15rem; font-weight: 700; letter-spacing: -0.03em; margin: 6px 0 4px; color: var(--accent-bright); }
+    .kpi-value.ok { color: var(--ok-bright); }
+    .kpi-value.alert { color: var(--alert-bright); }
+    .kpi-sub { font-size: 0.80rem; color: var(--muted); }
+
+    /* Confusion Matrix Layout */
+    .cm-split { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 18px; margin-top: 24px; }
+    .cm-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 22px;
+      min-width: 0; overflow-x: auto;
+    }
+    .cm-table { width: 100%; border-collapse: separate; border-spacing: 8px; text-align: center; margin-top: 12px; }
+    .cm-table th { font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; padding: 6px 8px; background: transparent; border: none; }
+    .cm-table td { border-radius: 10px; padding: 16px 12px; font-weight: 700; font-size: 1.45rem; border: 1px solid var(--border); }
+    .cm-tn, .cm-tp { background: rgba(58, 168, 114, 0.16); border-color: rgba(110, 231, 183, 0.34); color: var(--ok-bright); }
+    .cm-fp { background: rgba(56, 189, 248, 0.14); border-color: var(--border-accent); color: var(--accent-bright); }
+    .cm-fn { background: rgba(239, 68, 68, 0.16); border-color: var(--border-alert); color: var(--alert-bright); }
+    .cm-cell-sub { display: block; font-size: 0.70rem; font-weight: 500; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-top: 2px; }
+    .cm-footer-note { font-size: 0.82rem; color: var(--muted); margin-top: 12px; text-align: center; }
+
+    /* Interactive Segmented Toggles & SHAP Inspector */
+    .toggle-group { display: inline-flex; padding: 3px; border-radius: 999px; border: 1px solid var(--border); background: rgba(6, 9, 7, 0.75); gap: 2px; }
+    .toggle-btn {
+      border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 0.76rem; font-weight: 600;
+      padding: 5px 12px; border-radius: 999px; cursor: pointer; transition: all 0.15s ease;
+    }
+    .toggle-btn.active { background: var(--accent-deep); color: var(--accent-bright); border: 1px solid var(--border-accent); }
+    .toggle-btn:hover:not(.active) { color: var(--text); }
+
+    .shap-inspector {
+      margin-top: 24px; background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 22px;
+    }
+    .shap-case-meta {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px;
+      margin: 16px 0; padding: 14px; border-radius: 12px; border: 1px solid var(--border); background: rgba(6, 9, 7, 0.65);
+    }
+    .shap-contrib-list { display: grid; gap: 10px; margin-top: 14px; }
+    .shap-row {
+      display: grid; grid-template-columns: minmax(170px, 230px) 1fr 90px; align-items: center; gap: 12px;
+      padding: 8px 12px; border-radius: 10px; border: 1px solid var(--border); background: rgba(6, 9, 7, 0.45);
+    }
+    .shap-bar-track { height: 10px; border-radius: 999px; background: rgba(244, 244, 241, 0.08); overflow: hidden; position: relative; }
+    .shap-bar-fill { height: 100%; border-radius: 999px; }
+    .shap-bar-pos { background: linear-gradient(90deg, var(--accent), var(--alert-bright)); }
+    .shap-bar-neg { background: linear-gradient(90deg, var(--ok), var(--ok-bright)); }
+
+    /* Tables */
+    .table-wrap { overflow-x: auto; margin-top: 22px; background: var(--card); border: 1px solid var(--border); border-radius: 16px; backdrop-filter: blur(10px); }
+    table.data-table { width: 100%; border-collapse: collapse; font-size: 0.87rem; }
+    table.data-table th, table.data-table td { padding: 12px 14px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; }
+    table.data-table th { font-size: 0.73rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); background: rgba(244, 244, 241, 0.03); }
+    table.data-table tr:last-child td { border-bottom: none; }
+    table.data-table tr.row-highlight { background: rgba(56, 189, 248, 0.07); }
+
+    /* Technical Hood */
+    details.hood {
+      margin-top: 22px; background: rgba(14, 11, 8, 0.88); border: 1px solid var(--border);
+      border-radius: 12px; overflow: hidden;
+    }
+    details.hood summary {
+      cursor: pointer; padding: 14px 18px; font-size: 0.88rem; font-weight: 600;
+      color: var(--accent-bright); list-style: none; display: flex; justify-content: space-between; align-items: center;
+    }
+    details.hood summary::-webkit-details-marker { display: none; }
+    details.hood summary::after { content: "+"; font-size: 1.2rem; color: var(--muted); }
+    details.hood[open] summary::after { content: "−"; color: var(--accent-bright); }
+    .hood-body {
+      padding: 14px 18px 18px; border-top: 1px solid var(--border); color: var(--muted);
+      font-size: 0.87rem; display: grid; gap: 10px;
+    }
+    .eq {
+      background: #060907; border: 1px solid var(--border-accent); border-radius: 8px;
+      padding: 10px 14px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--accent-bright); font-size: 0.82rem; overflow-x: auto;
+    }
+
+    /* Footer */
+    footer { position: relative; z-index: 2; padding: 52px 0 68px; color: var(--muted); font-size: 0.85rem; text-align: center; background: rgba(6, 9, 7, 0.88); }
+    .footer-links { margin-top: 14px; display: flex; gap: 18px; justify-content: center; flex-wrap: wrap; }
+    .footer-links a { color: var(--muted); text-decoration: none; transition: color 0.15s; }
+    .footer-links a:hover, .footer-links a.primary-link { color: var(--accent-bright); }
+
+    @media (prefers-reduced-motion: reduce) { #bg-canvas, .ticker, .brand-dot { animation: none !important; } }
+    @media (max-width: 720px) {
+      .container { padding: 0 16px; }
+      .brand { font-size: 0.96rem; gap: 8px; }
+      .top-header .pill { font-size: 0.62rem; padding: 3px 8px; letter-spacing: 0.08em; }
+      .nav-links { display: none; }
+      .viz-grid, .viz-grid-3, .cm-split { grid-template-columns: 1fr; }
+      .cm-card { padding: 16px 12px; }
+      .cm-table { border-spacing: 5px; }
+      .cm-table th { font-size: 0.66rem; letter-spacing: 0.04em; padding: 4px; }
+      .cm-table td { padding: 10px 6px; font-size: 1.05rem; }
+      .cm-cell-sub { font-size: 0.60rem; letter-spacing: 0.04em; }
+      .shap-row { grid-template-columns: 1fr; gap: 6px; }
+    }
+  </style>
 </head>
-<body class="bg-gray-100 text-gray-800">
+<body>
 
-    <div class="container mx-auto p-4 md:p-8">
+<canvas id="bg-canvas"></canvas>
+<div class="film-grain"></div>
+<div class="vignette"></div>
 
-        <header class="text-center py-12">
-            <h1 class="text-4xl md:text-6xl font-black text-[#003F5C] uppercase tracking-wide">Detecção de Fraude</h1>
-            <p class="text-lg md:text-xl text-gray-600 mt-4 max-w-3xl mx-auto">Um infográfico sobre a construção de um modelo de Machine Learning (LightGBM + Pipeline + SHAP) para identificar transações fraudulentas no dataset sintético de benchmark do Kaggle.</p>
-            <div class="mt-6 flex flex-wrap justify-center gap-4 text-sm">
-                <a href="https://github.com/mauriciofonmarques/analise_fraude_ml" target="_blank" rel="noopener noreferrer" class="px-4 py-2 rounded-lg bg-[#003F5C] text-white font-semibold hover:bg-[#002b40] transition">Repositório &amp; Notebook no GitHub</a>
-                <a href="https://www.kaggle.com/datasets/dhanushnarayananr/credit-card-fraud" target="_blank" rel="noopener noreferrer" class="px-4 py-2 rounded-lg bg-white text-[#003F5C] border border-[#003F5C] font-semibold hover:bg-gray-50 transition">Dataset Kaggle (Credit Card Fraud)</a>
-            </div>
-        </header>
+<header class="top-header">
+  <div class="container header-inner">
+    <a href="https://mauriciolab.web.app/?utm_source=analise_fraude_ml&utm_medium=header" class="brand">
+      <span class="brand-dot"></span>
+      <span>MaurícioLab</span>
+      <span class="serif" style="color: var(--muted); font-size: 1.15rem;">· Fraude ML</span>
+    </a>
+    <nav class="nav-links">
+      <a href="#arquitetura">Pipeline</a>
+      <a href="#cap-01">01 EDA</a>
+      <a href="#cap-02">02 Baselines</a>
+      <a href="#cap-03">03 Métricas</a>
+      <a href="#cap-04">04 Threshold</a>
+      <a href="#cap-05">05 SHAP</a>
+    </nav>
+    <span id="statusBadge" class="pill pill-accent">Execução Local · 1M Linhas</span>
+  </div>
+</header>
 
-        <section id="challenge" class="bg-white rounded-2xl shadow-xl p-8 md:p-12 mb-16">
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-12 items-center">
-                <div class="text-center md:text-left">
-                    <h2 class="text-3xl md:text-4xl font-bold text-[#58508D]">O Desafio: A Agulha no Palheiro</h2>
-                    <p class="mt-4 text-gray-600 leading-relaxed">O principal desafio em qualquer projeto de fraude é o extremo desbalanceamento dos dados. Em 1.000.000 de transações simuladas (<strong>912.597</strong> normais e <strong>87.403</strong> fraudes), as ocorrências fraudulentas representam apenas <strong>8,74%</strong>, exigindo tratamento específico de peso de classe e métricas adequadas além da acurácia.</p>
-                </div>
-                <div>
-                    <div class="chart-container">
-                        <canvas id="classDistributionChart"></canvas>
-                    </div>
-                    <p class="text-center text-sm text-gray-500 mt-4">Visualização da proporção de transações normais (91,26%) vs. fraudulentas (8,74%) no dataset.</p>
-                </div>
-            </div>
-        </section>
+<section class="hero">
+  <div class="hero-backdrop"></div>
+  <div class="container">
+    <div class="kicker">Estudo de Caso em Machine Learning · LightGBM + StratifiedKFold + SHAP</div>
+    <h1>Encontrando <span class="serif">agulhas no palheiro</span> sem bloquear o cliente legítimo.</h1>
+    <p class="hero-lead">
+      Um projeto de fraude não se resolve com um <code>fit()</code> solto e acurácia de vitrine. Em <strong>1.000.000</strong> de transações simuladas (<strong>912.597</strong> normais e <strong>87.403</strong> fraudes — apenas <strong>8,74%</strong>), construímos um <code>Pipeline</code> reprodutível com pré-processamento por dobra, comparação contra baselines honestos, análise de threshold e explicabilidade local via <code>SHAP TreeExplainer</code>.
+    </p>
+    <div class="cta-row">
+      <a class="btn-primary" href="#arquitetura">Explorar o pipeline ↓</a>
+      <a class="btn-ghost" href="#cap-03">Matriz Dobra 5 &amp; OOF</a>
+      <a class="btn-ghost" href="https://github.com/mauriciofonmarques/analise_fraude_ml" target="_blank" rel="noreferrer">Código no GitHub ↗</a>
+      <a class="btn-ghost" href="https://www.kaggle.com/datasets/dhanushnarayananr/credit-card-fraud" target="_blank" rel="noreferrer">Dataset Kaggle ↗</a>
+      <a class="btn-ghost" href="https://mauriciolab.web.app/?utm_source=analise_fraude_ml&utm_medium=hero">← Voltar ao MaurícioLab</a>
+    </div>
+    <div class="hero-stats">
+      <div>
+        <div class="stat-num ok" id="heroRecall">99.94%</div>
+        <div class="stat-label">Recall médio 5-Fold (± 0.0004)</div>
+      </div>
+      <div>
+        <div class="stat-num accent" id="heroPrecision">97.89%</div>
+        <div class="stat-label">Precisão média 5-Fold (± 0.0033)</div>
+      </div>
+      <div>
+        <div class="stat-num">1.0000</div>
+        <div class="stat-label">ROC-AUC médio (± 0.0000)</div>
+      </div>
+      <div>
+        <div class="stat-num alert" id="heroPrAuc">99.98%</div>
+        <div class="stat-label">PR-AUC médio (± 0.0001)</div>
+      </div>
+    </div>
+  </div>
+</section>
 
-        <section id="methodology" class="py-16">
-            <h2 class="text-3xl md:text-4xl font-bold text-center text-[#BC5090] mb-12">Nossa Metodologia de Ponta a Ponta</h2>
-            <div class="grid grid-cols-1 md:grid-cols-4 gap-8 text-center">
+<div class="ticker-wrap" aria-hidden="true">
+  <div class="ticker">
+    <span><strong>1.000.000</strong> TRANSAÇÕES · KAGGLE BENCHMARK</span>
+    <span><strong>912.597</strong> NORMAIS · <strong>87.403</strong> FRAUDES (8,74%)</span>
+    <span><strong>0</strong> NULOS · <strong>0</strong> DUPLICATAS</span>
+    <span><strong>SCALE_POS_WEIGHT</strong> ~10.441 POR DOBRA</span>
+    <span><strong>RECALL</strong> 99.94% ± 0.0004</span>
+    <span><strong>PRECISÃO</strong> 97.89% ± 0.0033</span>
+    <span><strong>F1-SCORE</strong> 98.91% ± 0.0017</span>
+    <span><strong>DOBRA 5</strong> FN=10 · FP=394</span>
+    <span><strong>OOF</strong> FN=50 · FP=1.883</span>
+    <span><strong>1.000.000</strong> TRANSAÇÕES · KAGGLE BENCHMARK</span>
+    <span><strong>912.597</strong> NORMAIS · <strong>87.403</strong> FRAUDES (8,74%)</span>
+    <span><strong>0</strong> NULOS · <strong>0</strong> DUPLICATAS</span>
+    <span><strong>SCALE_POS_WEIGHT</strong> ~10.441 POR DOBRA</span>
+    <span><strong>RECALL</strong> 99.94% ± 0.0004</span>
+    <span><strong>PRECISÃO</strong> 97.89% ± 0.0033</span>
+    <span><strong>F1-SCORE</strong> 98.91% ± 0.0017</span>
+    <span><strong>DOBRA 5</strong> FN=10 · FP=394</span>
+    <span><strong>OOF</strong> FN=50 · FP=1.883</span>
+  </div>
+</div>
 
-                <div class="flex flex-col items-center">
-                    <div class="bg-white rounded-2xl shadow-lg p-6 flex-grow w-full flex flex-col justify-center items-center hover:shadow-2xl transition-shadow duration-300">
-                        <span class="text-4xl mb-4">📊</span>
-                        <h3 class="text-xl font-bold text-[#003F5C]">1. Análise (EDA)</h3>
-                        <p class="text-gray-600 mt-2">Iniciamos com inspeção de nulos, duplicatas, estatísticas por classe e taxa de fraude por variável binária para entender o nível de desbalanceamento.</p>
-                    </div>
-                    <div class="flow-arrow mt-4 hidden md:block">↓</div>
-                </div>
+<section id="arquitetura" class="timeline">
+  <div class="container">
+    <div class="ch-num">Arquitetura de Engenharia</div>
+    <h2 class="ch-title" style="font-size: 2rem;">Quatro estágios do dado bruto à <span class="serif">explicação individual</span></h2>
+    <div class="timeline-grid">
+      <div class="act-card">
+        <div class="act-year">Estágio 01 · EDA</div>
+        <div class="act-title">Auditoria &amp; Desbalanceamento</div>
+        <div class="act-text">Inspeção de 1.000.000 de registros, 8 colunas, zero nulos e zero duplicatas, separando variáveis contínuas e binárias por classe.</div>
+      </div>
+      <div class="act-card">
+        <div class="act-year">Estágio 02 · Pipeline</div>
+        <div class="act-title">Pré-processamento sem Vazamento</div>
+        <div class="act-text"><code>ColumnTransformer</code> com <code>StandardScaler</code> nas 3 variáveis contínuas ajustado estritamente dentro de cada dobra de treino.</div>
+      </div>
+      <div class="act-card">
+        <div class="act-year">Estágio 03 · Modelagem</div>
+        <div class="act-title">LightGBM + Peso por Dobra</div>
+        <div class="act-text"><code>scale_pos_weight</code> recalculado apenas em <code>y_train</code> (~10.441) e auditado contra <code>DummyClassifier</code> e Regressão Logística.</div>
+      </div>
+      <div class="act-card">
+        <div class="act-year">Estágio 04 · Explicabilidade</div>
+        <div class="act-title">Threshold, SHAP &amp; Exportação</div>
+        <div class="act-text">Varredura de corte de 0.1 a 0.9, decomposição local via <code>SHAP TreeExplainer</code> (2.002 amostras) e persistência em <code>joblib</code>.</div>
+      </div>
+    </div>
+  </div>
+</section>
 
-                <div class="flex flex-col items-center">
-                    <div class="bg-white rounded-2xl shadow-lg p-6 flex-grow w-full flex flex-col justify-center items-center hover:shadow-2xl transition-shadow duration-300">
-                        <span class="text-4xl mb-4">⚙️</span>
-                        <h3 class="text-xl font-bold text-[#003F5C]">2. Pré-processamento</h3>
-                        <p class="text-gray-600 mt-2">Utilizamos um <code>Pipeline</code> com <code>ColumnTransformer</code> para escalonar features numéricas contínuas dentro de cada dobra, prevenindo vazamento de dados.</p>
-                    </div>
-                    <div class="flow-arrow mt-4 hidden md:block">↓</div>
-                </div>
-
-                <div class="flex flex-col items-center">
-                    <div class="bg-white rounded-2xl shadow-lg p-6 flex-grow w-full flex flex-col justify-center items-center hover:shadow-2xl transition-shadow duration-300">
-                        <span class="text-4xl mb-4">🧠</span>
-                        <h3 class="text-xl font-bold text-[#003F5C]">3. Modelagem</h3>
-                        <p class="text-gray-600 mt-2">Escolhemos o LightGBM com <code>scale_pos_weight</code> calculado estritamente em <code>y_train</code>, comparado a baselines (<code>DummyClassifier</code> e Regressão Logística).</p>
-                    </div>
-                    <div class="flow-arrow mt-4 hidden md:block">↓</div>
-                </div>
-
-                <div class="flex flex-col items-center">
-                    <div class="bg-white rounded-2xl shadow-lg p-6 flex-grow w-full flex flex-col justify-center items-center hover:shadow-2xl transition-shadow duration-300">
-                        <span class="text-4xl mb-4">🔬</span>
-                        <h3 class="text-xl font-bold text-[#003F5C]">4. Validação &amp; SHAP</h3>
-                        <p class="text-gray-600 mt-2">Aplicamos Validação Cruzada (<code>StratifiedKFold</code>) com PR-AUC, F1, sensibilidade de threshold, explicabilidade <code>SHAP</code> e exportação <code>joblib</code>.</p>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <section id="insights" class="bg-white rounded-2xl shadow-xl p-8 md:p-12 mb-16">
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-12 items-center">
-                <div>
-                    <div id="featureImportancePending" class="rounded-xl border border-indigo-200 bg-indigo-50/70 p-6 text-left">
-                        <div class="flex items-center gap-2 text-[#003F5C] font-bold text-lg mb-2">
-                            <span>⏳</span>
-                            <span>Aguardando reexecução local com <code>card_transdata.csv</code> do Kaggle</span>
-                        </div>
-                        <p class="text-sm text-gray-700 leading-relaxed mb-4">
-                            Por política de versionamento, o arquivo bruto do Kaggle não é mantido no Git. Para preservar rigor empírico, nenhum ranking numérico estimado é exibido aqui: as importâncias reais (<strong>Gain</strong> e <strong>Split</strong>), além de <strong>PR-AUC</strong>, <strong>F1-Score</strong>, curvas ROC/PR e valores <strong>SHAP</strong>, são preenchidos automaticamente em <code>reports/metrics_summary.json</code> ao executar <code>python -m src.fraud_pipeline</code> com o CSV local.
-                        </p>
-                        <h3 class="text-xs font-bold uppercase tracking-wider text-[#58508D] mb-2">7 Features Analisadas pelo Pipeline</h3>
-                        <ul class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm text-gray-700">
-                            <li class="bg-white rounded px-3 py-1.5 border border-indigo-100"><code>ratio_to_median_purchase_price</code></li>
-                            <li class="bg-white rounded px-3 py-1.5 border border-indigo-100"><code>distance_from_last_transaction</code></li>
-                            <li class="bg-white rounded px-3 py-1.5 border border-indigo-100"><code>distance_from_home</code></li>
-                            <li class="bg-white rounded px-3 py-1.5 border border-indigo-100"><code>online_order</code></li>
-                            <li class="bg-white rounded px-3 py-1.5 border border-indigo-100"><code>used_chip</code></li>
-                            <li class="bg-white rounded px-3 py-1.5 border border-indigo-100"><code>used_pin_number</code></li>
-                            <li class="bg-white rounded px-3 py-1.5 border border-indigo-100"><code>repeat_retailer</code></li>
-                        </ul>
-                    </div>
-
-                    <div id="featureImportanceChartWrapper" class="hidden">
-                        <div class="bar-chart-container">
-                            <canvas id="featureImportanceChart"></canvas>
-                        </div>
-                        <p class="text-center text-sm text-gray-500 mt-4">Importância média real das features (Gain) extraída de <code>metrics_summary.json</code>.</p>
-                    </div>
-                </div>
-                <div class="text-center md:text-left">
-                    <h2 class="text-3xl md:text-4xl font-bold text-[#58508D]">Como o Modelo Pensa?</h2>
-                    <p class="mt-4 text-gray-600 leading-relaxed">Um bom modelo não é uma caixa preta. Analisamos quais pistas comportamentais mais contribuem para as decisões do LightGBM — em especial a <strong>proporção do valor da compra em relação à média</strong>, a <strong>distância da última transação</strong>, a <strong>distância de casa</strong> e o indicador de <strong>pedido online</strong> — combinando importâncias reais (<code>Gain</code> e <code>Split</code>) com explicações locais via <code>SHAP TreeExplainer</code>.</p>
-                </div>
-            </div>
-        </section>
-
-        <section id="results" class="bg-gray-800 text-white rounded-2xl shadow-xl p-8 md:p-12 my-16">
-            <h2 class="text-3xl md:text-4xl font-bold text-center text-white mb-4">Resultados Validados (Execução Original no Kaggle)</h2>
-            <p class="text-center text-sm text-gray-300 max-w-2xl mx-auto mb-10">Métricas médias da validação cruzada estratificada (5 dobras) sobre 1.000.000 de transações registradas em <code>reports/metrics_summary.json</code>.</p>
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-8 mb-12">
-
-                <div class="text-center p-6 bg-gray-700 rounded-lg">
-                    <h3 class="text-2xl font-semibold text-gray-300">Recall (Revocação)</h3>
-                    <p id="metricRecall" class="text-5xl md:text-6xl font-black text-[#A79CE8] my-4">99.94%</p>
-                    <p class="text-gray-300 text-sm">Desvio padrão: ± 0.0004. Minimiza perdas financeiras ao capturar quase todas as fraudes.</p>
-                </div>
-
-                <div class="text-center p-6 bg-gray-700 rounded-lg">
-                    <h3 class="text-2xl font-semibold text-gray-300">Precisão</h3>
-                    <p id="metricPrecision" class="text-5xl md:text-6xl font-black text-[#F48FB1] my-4">97.89%</p>
-                    <p class="text-gray-300 text-sm">Desvio padrão: ± 0.0033. Reduz bloqueios indevidos a clientes legítimos.</p>
-                </div>
-
-                <div class="text-center p-6 bg-gray-700 rounded-lg">
-                    <h3 class="text-2xl font-semibold text-gray-300">ROC AUC Score</h3>
-                    <p id="metricRocAuc" class="text-5xl md:text-6xl font-black text-[#FFA600] my-4">1.0000</p>
-                    <p class="text-gray-300 text-sm">Desvio padrão: ± 0.0000. Separação quase perfeita entre classes no benchmark.</p>
-                </div>
-            </div>
-
-            <div class="mt-12">
-                <h3 class="text-2xl font-bold text-center text-white mb-6">Matriz de Confusão (Dobra 5 — 200.000 transações)</h3>
-                <div class="max-w-xl mx-auto bg-gray-700 rounded-lg p-6 overflow-x-auto">
-                    <table class="w-full text-center border-separate border-spacing-2" aria-label="Matriz de Confusão da Dobra 5">
-                        <thead>
-                            <tr>
-                                <th class="p-2"></th>
-                                <th class="p-2 text-sm font-bold text-gray-300"></th>
-                                <th class="p-2 text-sm font-bold text-gray-200">Previsto: Normal</th>
-                                <th class="p-2 text-sm font-bold text-gray-200">Previsto: Fraude</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr>
-                                <th rowspan="2" class="p-2 text-sm font-bold text-gray-300 align-middle">Real</th>
-                                <th class="p-2 text-sm font-bold text-gray-200 text-right">Normal</th>
-                                <td data-cm-cell="tn" class="bg-green-500/20 text-green-300 p-4 rounded-lg text-2xl font-bold">182.125</td>
-                                <td data-cm-cell="fp" class="bg-orange-500/20 text-orange-300 p-4 rounded-lg text-2xl font-bold">394</td>
-                            </tr>
-                            <tr>
-                                <th class="p-2 text-sm font-bold text-gray-200 text-right">Fraude</th>
-                                <td data-cm-cell="fn" class="bg-red-500/20 text-red-300 p-4 rounded-lg text-2xl font-bold">10</td>
-                                <td data-cm-cell="tp" class="bg-green-500/20 text-green-300 p-4 rounded-lg text-2xl font-bold">17.471</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                    <p class="text-sm text-gray-300 mt-4 text-center">Totais da Dobra 5: 182.519 transações normais (TN=182.125, FP=394) e 17.481 fraudes (FN=10, TP=17.471).</p>
-                </div>
-            </div>
-        </section>
-
-        <footer class="text-center py-12">
-            <h2 class="text-3xl md:text-4xl font-bold text-[#003F5C]">Conclusão: Metodologia é a Chave</h2>
-            <p class="text-lg text-gray-600 mt-4 max-w-3xl mx-auto leading-relaxed">Embora o desempenho próximo da perfeição seja característico deste dataset sintético de alta qualidade, a arquitetura aplicada — <code>Pipeline</code>, <code>scale_pos_weight</code> por dobra, validação com <code>StratifiedKFold</code>, comparação contra baselines e explicabilidade <code>SHAP</code> — representa boas práticas sólidas de engenharia de ML.</p>
-        </footer>
-
+<!-- CAPÍTULO 01 -->
+<section id="cap-01" class="chapter">
+  <div class="container">
+    <div class="ch-num">Capítulo 01 · O Desafio &amp; EDA</div>
+    <h2 class="ch-title">O desbalanceamento e os <span class="serif">sinais comportamentais</span></h2>
+    <div class="ch-story">
+      <p>O dataset do Kaggle reúne <strong>1.000.000</strong> de transações sintéticas em 7 variáveis explicativas e um alvo binário (<code>fraud</code>). São <strong>912.597</strong> transações normais e <strong>87.403</strong> fraudes — uma taxa base de <strong>8,74%</strong>, com <code>total_nulls = 0</code> e <code>n_duplicates = 0</code>.</p>
+      <p>Um classificador ingênuo que sempre prevê "normal" alcança 91,26% de acurácia sem capturar uma única fraude. Por isso, investigamos primeiro onde a distribuição das variáveis contínuas e binárias se separa entre classes.</p>
+    </div>
+    <div class="insight-callout">
+      <strong>Sinal dominante na origem:</strong> em fraudes, a razão entre o valor da compra e a mediana histórica (<code>ratio_to_median_purchase_price</code>) salta de média <strong>1.42</strong> (mediana <strong>0.91</strong>) para média <strong>6.01</strong> (mediana <strong>5.07</strong>), enquanto pedidos online elevam a taxa de fraude para <strong>12.71%</strong> contra <strong>1.34%</strong> em compras presenciais.
     </div>
 
-    <script>
-        document.addEventListener('DOMContentLoaded', async () => {
-            const chartTooltipCallback = {
-                plugins: {
-                    tooltip: {
-                        callbacks: {
-                            title: function(tooltipItems) {
-                                const item = tooltipItems[0];
-                                const label = item.chart.data.labels[item.dataIndex];
-                                return Array.isArray(label) ? label.join(' ') : label;
-                            }
-                        }
-                    }
-                }
-            };
+    <div class="viz-grid">
+      <div class="viz-card">
+        <div class="viz-head">
+          <div>
+            <h3>Proporção de Classes (1.000.000 Transações)</h3>
+            <div class="viz-cap">912.597 normais (91,26%) vs. 87.403 fraudes (8,74%).</div>
+          </div>
+          <span class="pill pill-accent">Chart.js</span>
+        </div>
+        <div class="chart-box"><canvas id="classDistributionChart"></canvas></div>
+      </div>
+      <div class="viz-card">
+        <div class="viz-head">
+          <div>
+            <h3>Taxa de Fraude por Indicador Binário (%)</h3>
+            <div class="viz-cap">Comparação direta entre flag desativada (0) e ativada (1).</div>
+          </div>
+          <span class="pill pill-alert">EDA Binária</span>
+        </div>
+        <div class="chart-box"><canvas id="binaryFraudChart"></canvas></div>
+      </div>
+    </div>
 
-            const brilliantBlues = ['#003F5C', '#FFA600'];
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Variável Contínua</th>
+            <th>Normal · Média</th>
+            <th>Normal · Mediana</th>
+            <th>Normal · Desvio</th>
+            <th>Fraude · Média</th>
+            <th>Fraude · Mediana</th>
+            <th>Fraude · Desvio</th>
+          </tr>
+        </thead>
+        <tbody id="continuousEdaBody">
+          <tr class="row-highlight">
+            <td><code>ratio_to_median_purchase_price</code></td>
+            <td>1.42</td>
+            <td>0.91</td>
+            <td>1.95</td>
+            <td style="color:var(--accent-bright); font-weight:700;">6.01</td>
+            <td style="color:var(--accent-bright); font-weight:700;">5.07</td>
+            <td>5.56</td>
+          </tr>
+          <tr>
+            <td><code>distance_from_home</code></td>
+            <td>22.83</td>
+            <td>9.67</td>
+            <td>52.83</td>
+            <td style="color:var(--accent-bright); font-weight:700;">66.26</td>
+            <td style="color:var(--accent-bright); font-weight:700;">15.45</td>
+            <td>134.39</td>
+          </tr>
+          <tr>
+            <td><code>distance_from_last_transaction</code></td>
+            <td>4.30</td>
+            <td>0.99</td>
+            <td>22.47</td>
+            <td style="color:var(--accent-bright); font-weight:700;">12.71</td>
+            <td style="color:var(--accent-bright); font-weight:700;">1.16</td>
+            <td>48.00</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
 
-            new Chart(document.getElementById('classDistributionChart'), {
-                type: 'doughnut',
-                data: {
-                    labels: ['Transações Normais (91.26%)', 'Fraudes (8.74%)'],
-                    datasets: [{
-                        data: [91.26, 8.74],
-                        backgroundColor: brilliantBlues,
-                        borderColor: '#FFFFFF',
-                        borderWidth: 4,
-                        hoverOffset: 8
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    cutout: '70%',
-                    plugins: {
-                        legend: {
-                            position: 'bottom',
-                            labels: {
-                                padding: 20,
-                                font: {
-                                    size: 14,
-                                    family: 'Inter'
-                                }
-                            }
-                        },
-                        ...chartTooltipCallback.plugins
-                    }
-                }
-            });
+    <div class="viz-grid-3">
+      <div class="viz-card">
+        <h3>Distribuição de Classes (Matplotlib)</h3>
+        <div class="viz-cap">Contagem absoluta das classes no dataset completo.</div>
+        <div class="figure-frame">
+          <img src="./assets/class_distribution.png" alt="Distribuição de classes normais e fraudes" loading="lazy" />
+        </div>
+      </div>
+      <div class="viz-card">
+        <h3>Distribuições Contínuas por Classe</h3>
+        <div class="viz-cap">Separação entre transações normais e fraudulentas.</div>
+        <div class="figure-frame">
+          <img src="./assets/continuous_distributions.png" alt="Distribuições contínuas por classe" loading="lazy" />
+        </div>
+      </div>
+      <div class="viz-card">
+        <h3>Taxas de Fraude por Variável Binária</h3>
+        <div class="viz-cap">Efeito do PIN (0.27% vs 9.69%) e pedido online (12.71% vs 1.34%).</div>
+        <div class="figure-frame">
+          <img src="./assets/binary_fraud_rates.png" alt="Taxas de fraude por variável binária" loading="lazy" />
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
 
-            try {
-                const resp = await fetch('./assets/metrics_summary.json');
-                if (resp.ok) {
-                    const summary = await resp.json();
-                    if (summary && Array.isArray(summary.feature_importances) && summary.feature_importances.length > 0) {
-                        const pendingBox = document.getElementById('featureImportancePending');
-                        const chartWrapper = document.getElementById('featureImportanceChartWrapper');
-                        if (pendingBox && chartWrapper) {
-                            pendingBox.classList.add('hidden');
-                            chartWrapper.classList.remove('hidden');
+<!-- CAPÍTULO 02 -->
+<section id="cap-02" class="chapter">
+  <div class="container">
+    <div class="ch-num">Capítulo 02 · Baselines &amp; Anti-Vazamento</div>
+    <h2 class="ch-title">Provando valor contra <span class="serif">baselines honestos</span></h2>
+    <div class="ch-story">
+      <p>Antes de celebrar métricas altas, confrontamos o <strong>LightGBM</strong> com dois referenciais obrigatórios na mesma validação estratificada de 5 dobras: o <code>DummyClassifier (most_frequent)</code> e uma <code>LogisticRegression (class_weight="balanced")</code>.</p>
+      <p>O modelo linear já recupera 94.94% das fraudes, mas dispara falsos positivos (precisão de 57.44%). O LightGBM com <code>scale_pos_weight</code> por dobra mantém o Recall em <strong>99.94%</strong> enquanto eleva a precisão para <strong>97.89%</strong> e o PR-AUC para <strong>0.9998</strong>.</p>
+    </div>
 
-                            new Chart(document.getElementById('featureImportanceChart'), {
-                                type: 'bar',
-                                data: {
-                                    labels: summary.feature_importances.map((item) => item.label_pt || item.feature),
-                                    datasets: [{
-                                        label: 'Importância Média (Gain)',
-                                        data: summary.feature_importances.map((item) => Number(item.gain.toFixed(2))),
-                                        backgroundColor: '#58508D',
-                                        borderColor: '#3a345c',
-                                        borderWidth: 2,
-                                        borderRadius: 5
-                                    }]
-                                },
-                                options: {
-                                    indexAxis: 'y',
-                                    responsive: true,
-                                    maintainAspectRatio: false,
-                                    scales: {
-                                        x: {
-                                            beginAtZero: true,
-                                            grid: {
-                                                color: 'rgba(15, 23, 42, 0.1)'
-                                            },
-                                            ticks: {
-                                                font: {
-                                                    family: 'Inter'
-                                                }
-                                            }
-                                        },
-                                        y: {
-                                            ticks: {
-                                                font: {
-                                                    family: 'Inter'
-                                                }
-                                            }
-                                        }
-                                    },
-                                    plugins: {
-                                        legend: {
-                                            display: false
-                                        },
-                                        ...chartTooltipCallback.plugins
-                                    }
-                                }
-                            });
-                        }
-                    }
-                }
-            } catch (_err) {
-                // Em ambiente sem servidor HTTP ou com feature_importances null, mantém o painel metodológico.
+    <div class="viz-grid" style="grid-template-columns: 1fr;">
+      <div class="viz-card">
+        <div class="viz-head">
+          <div>
+            <h3>Comparativo 5-Fold: Dummy vs. Regressão Logística vs. LightGBM</h3>
+            <div class="viz-cap">Métricas médias em porcentagem (0 a 100%) nas mesmas 5 dobras estratificadas.</div>
+          </div>
+          <span class="pill pill-accent">Benchmark Justo</span>
+        </div>
+        <div class="chart-box"><canvas id="baselinesChart"></canvas></div>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Modelo</th>
+            <th>Recall (Média ± DP)</th>
+            <th>Precisão (Média ± DP)</th>
+            <th>F1-Score (Média ± DP)</th>
+            <th>ROC-AUC</th>
+            <th>PR-AUC</th>
+          </tr>
+        </thead>
+        <tbody id="baselinesBody">
+          <tr>
+            <td><code>DummyClassifier (most_frequent)</code></td>
+            <td>0.0000 ± 0.0000</td>
+            <td>0.0000 ± 0.0000</td>
+            <td>0.0000 ± 0.0000</td>
+            <td>0.5000 ± 0.0000</td>
+            <td>0.0874 ± 0.0000</td>
+          </tr>
+          <tr>
+            <td><code>LogisticRegression (balanced)</code></td>
+            <td>0.9494 ± 0.0016</td>
+            <td>0.5744 ± 0.0018</td>
+            <td>0.7158 ± 0.0017</td>
+            <td>0.9794 ± 0.0002</td>
+            <td>0.7553 ± 0.0028</td>
+          </tr>
+          <tr class="row-highlight">
+            <td><strong>LightGBM (scale_pos_weight por dobra)</strong></td>
+            <td style="color:var(--ok-bright); font-weight:700;">0.9994 ± 0.0004</td>
+            <td style="color:var(--accent-bright); font-weight:700;">0.9789 ± 0.0033</td>
+            <td style="color:var(--accent-bright); font-weight:700;">0.9891 ± 0.0017</td>
+            <td style="font-weight:700;">1.0000 ± 0.0000</td>
+            <td style="color:var(--ok-bright); font-weight:700;">0.9998 ± 0.0001</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <details class="hood">
+      <summary>Abrir o capô metodológico · Cálculo de scale_pos_weight e isolamento por dobra</summary>
+      <div class="hood-body">
+        <p>Em cada iteração do <code>StratifiedKFold(n_splits=5, shuffle=True, random_state=42)</code>, o peso positivo é derivado exclusivamente do vetor <code>y_train</code> daquela dobra (~10.441), nunca do conjunto completo. O <code>StandardScaler</code> dentro do <code>ColumnTransformer</code> também é ajustado apenas sobre <code>X_train</code>.</p>
+        <div class="eq">scale_pos_weight_fold = count(y_train == 0) / count(y_train == 1) &nbsp;|&nbsp; Folds 1–2: 10.441157 &nbsp;|&nbsp; Folds 3–5: 10.441320</div>
+      </div>
+    </details>
+  </div>
+</section>
+
+<!-- CAPÍTULO 03 -->
+<section id="cap-03" class="chapter">
+  <div class="container">
+    <div class="ch-num">Capítulo 03 · Validação Cruzada &amp; Matrizes</div>
+    <h2 class="ch-title">Resultados validados na <span class="serif">Dobra 5 e no Out-of-Fold</span></h2>
+    <div class="ch-story">
+      <p>Avaliamos o classificador tanto na <strong>Dobra 5 isolada</strong> (200.000 transações) quanto na agregação <strong>Out-of-Fold (OOF)</strong> completa sobre <strong>1.000.000</strong> de transações, registrando todos os falsos positivos e falsos negativos.</p>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-title">Recall (Revocação)</div>
+        <div class="kpi-value ok" id="metricRecall">99.94%</div>
+        <div class="kpi-sub">Desvio padrão: ± 0.0004</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-title">Precisão</div>
+        <div class="kpi-value" id="metricPrecision">97.89%</div>
+        <div class="kpi-sub">Desvio padrão: ± 0.0033</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-title">F1-Score</div>
+        <div class="kpi-value" id="metricF1">98.91%</div>
+        <div class="kpi-sub">Desvio padrão: ± 0.0017</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-title">ROC-AUC Score</div>
+        <div class="kpi-value" id="metricRocAuc" style="color: var(--text);">1.0000</div>
+        <div class="kpi-sub">Desvio padrão: ± 0.0000</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-title">PR-AUC (OOF)</div>
+        <div class="kpi-value ok" id="metricPrAuc">99.98%</div>
+        <div class="kpi-sub">OOF PR-AUC: 0.999804</div>
+      </div>
+    </div>
+
+    <div class="cm-split">
+      <div class="cm-card">
+        <div class="viz-head">
+          <div>
+            <h3>Matriz de Confusão — Dobra 5 (200.000 transações)</h3>
+            <div class="viz-cap">Totais: 182.519 normais e 17.481 fraudes na validação da última dobra.</div>
+          </div>
+          <span class="pill pill-ok">Dobra 5</span>
+        </div>
+        <table class="cm-table" aria-label="Matriz de Confusão da Dobra 5">
+          <thead>
+            <tr>
+              <th></th>
+              <th></th>
+              <th>Previsto: Normal</th>
+              <th>Previsto: Fraude</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th rowspan="2" style="vertical-align: middle;">Real</th>
+              <th style="text-align: right;">Normal</th>
+              <td class="cm-tn" data-cm-cell="tn">182.125</td>
+              <td class="cm-fp" data-cm-cell="fp">394</td>
+            </tr>
+            <tr>
+              <th style="text-align: right;">Fraude</th>
+              <td class="cm-fn" data-cm-cell="fn">10</td>
+              <td class="cm-tp" data-cm-cell="tp">17.471</td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="cm-footer-note">Totais da Dobra 5: 182.519 transações normais (TN=182.125, FP=394) e 17.481 fraudes (FN=10, TP=17.471).</p>
+      </div>
+
+      <div class="cm-card">
+        <div class="viz-head">
+          <div>
+            <h3>Matriz Out-of-Fold (OOF — 1.000.000 transações)</h3>
+            <div class="viz-cap">Acurácia OOF: 99.81% (0.998067) · OOF ROC-AUC: 0.999981.</div>
+          </div>
+          <span class="pill pill-accent">5 Dobras Agregadas</span>
+        </div>
+        <table class="cm-table">
+          <thead>
+            <tr>
+              <th></th>
+              <th></th>
+              <th>Previsto: Normal</th>
+              <th>Previsto: Fraude</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th rowspan="2" style="vertical-align: middle;">Real</th>
+              <th style="text-align: right;">Normal</th>
+              <td class="cm-tn"><span id="oofTn">910.714</span><span class="cm-cell-sub">Verdadeiro Negativo</span></td>
+              <td class="cm-fp"><span id="oofFp">1.883</span><span class="cm-cell-sub">Falso Positivo</span></td>
+            </tr>
+            <tr>
+              <th style="text-align: right;">Fraude</th>
+              <td class="cm-fn"><span id="oofFn">50</span><span class="cm-cell-sub">Falso Negativo</span></td>
+              <td class="cm-tp"><span id="oofTp">87.353</span><span class="cm-cell-sub">Verdadeiro Positivo</span></td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="cm-footer-note">Em 1.000.000 de transações fora do treino, apenas 50 fraudes escaparam (FN=50) e 1.883 clientes normais geraram alerta (FP=1.883).</p>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Dobra</th>
+            <th>scale_pos_weight</th>
+            <th>Recall</th>
+            <th>Precisão</th>
+            <th>F1-Score</th>
+            <th>ROC-AUC</th>
+            <th>PR-AUC</th>
+            <th>TN</th>
+            <th>FP</th>
+            <th>FN</th>
+            <th>TP</th>
+          </tr>
+        </thead>
+        <tbody id="foldsTableBody">
+          <tr>
+            <td><strong>Dobra 1</strong></td>
+            <td class="mono">10.4412</td>
+            <td>99.96%</td>
+            <td>97.69%</td>
+            <td>98.81%</td>
+            <td>0.999973</td>
+            <td>0.999711</td>
+            <td>182.107</td>
+            <td>413</td>
+            <td>7</td>
+            <td>17.473</td>
+          </tr>
+          <tr>
+            <td><strong>Dobra 2</strong></td>
+            <td class="mono">10.4412</td>
+            <td>99.97%</td>
+            <td>97.61%</td>
+            <td>98.77%</td>
+            <td>0.999981</td>
+            <td>0.999804</td>
+            <td>182.092</td>
+            <td>428</td>
+            <td>6</td>
+            <td>17.474</td>
+          </tr>
+          <tr>
+            <td><strong>Dobra 3</strong></td>
+            <td class="mono">10.4413</td>
+            <td>99.98%</td>
+            <td>98.53%</td>
+            <td>99.25%</td>
+            <td>0.999974</td>
+            <td>0.999724</td>
+            <td>182.258</td>
+            <td>261</td>
+            <td>4</td>
+            <td>17.477</td>
+          </tr>
+          <tr>
+            <td><strong>Dobra 4</strong></td>
+            <td class="mono">10.4413</td>
+            <td>99.87%</td>
+            <td>97.83%</td>
+            <td>98.84%</td>
+            <td>0.999987</td>
+            <td>0.999865</td>
+            <td>182.132</td>
+            <td>387</td>
+            <td>23</td>
+            <td>17.458</td>
+          </tr>
+          <tr class="row-highlight">
+            <td><strong>Dobra 5</strong></td>
+            <td class="mono">10.4413</td>
+            <td>99.94%</td>
+            <td>97.79%</td>
+            <td>98.86%</td>
+            <td>0.999978</td>
+            <td>0.999769</td>
+            <td>182.125</td>
+            <td>394</td>
+            <td>10</td>
+            <td>17.471</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="viz-grid">
+      <div class="viz-card">
+        <div class="viz-head">
+          <div>
+            <h3>Curva ROC (OOF · AUC = 0.999981)</h3>
+            <div class="viz-cap">Taxa de Verdadeiros Positivos vs. Taxa de Falsos Positivos.</div>
+          </div>
+          <span class="pill pill-accent">Chart.js</span>
+        </div>
+        <div class="chart-box"><canvas id="rocCurveChart"></canvas></div>
+      </div>
+      <div class="viz-card">
+        <div class="viz-head">
+          <div>
+            <h3>Curva Precision-Recall (OOF · PR-AUC = 0.999804)</h3>
+            <div class="viz-cap">Métrica crítica sob desbalanceamento extremo (baseline aleatório = 0.0874).</div>
+          </div>
+          <span class="pill pill-ok">Chart.js</span>
+        </div>
+        <div class="chart-box"><canvas id="prCurveChart"></canvas></div>
+      </div>
+    </div>
+
+    <div class="viz-grid">
+      <div class="viz-card">
+        <h3>Matriz Dobra 5 (Matplotlib)</h3>
+        <div class="viz-cap">200.000 transações de validação da quinta dobra.</div>
+        <div class="figure-frame">
+          <img src="./assets/confusion_matrix_fold5.png" alt="Matriz de confusão da Dobra 5" loading="lazy" />
+        </div>
+      </div>
+      <div class="viz-card">
+        <h3>Matriz OOF Completa (Matplotlib)</h3>
+        <div class="viz-cap">1.000.000 de transações agregadas fora do treino.</div>
+        <div class="figure-frame">
+          <img src="./assets/confusion_matrix_oof.png" alt="Matriz de confusão Out-of-Fold" loading="lazy" />
+        </div>
+      </div>
+    </div>
+    <div class="viz-card" style="margin-top: 18px;">
+      <h3>Curvas ROC &amp; PR (Matplotlib — largura total)</h3>
+      <div class="viz-cap">Como o modelo é quase perfeito (AUC ≈ 1.0000), ambas as curvas encostam nas bordas superiores/laterais.</div>
+      <div class="figure-frame">
+        <img src="./assets/roc_pr_curves.png" alt="Curvas ROC e Precision-Recall" loading="lazy" />
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CAPÍTULO 04 -->
+<section id="cap-04" class="chapter">
+  <div class="container">
+    <div class="ch-num">Capítulo 04 · Sensibilidade de Threshold</div>
+    <h2 class="ch-title">Calibrando o ponto de corte entre <span class="serif">perda e atrito</span></h2>
+    <div class="ch-story">
+      <p>Em produção antifraude, o threshold padrão de <code>0.5</code> raramente é o único ponto de interesse. Subir o corte para <code>0.9</code> reduz os bloqueios indevidos (FP cai de 1.883 para 780), mas faz os falsos negativos saltarem de 50 para 629 fraudes não interceptadas.</p>
+    </div>
+
+    <div class="viz-grid">
+      <div class="viz-card">
+        <div class="viz-head">
+          <div>
+            <h3>Curva de Tradeoff por Threshold (0.1 → 0.9)</h3>
+            <div class="viz-cap">Evolução de Recall, Precisão e F1-Score sobre as predições OOF.</div>
+          </div>
+          <span class="pill pill-accent">Chart.js</span>
+        </div>
+        <div class="chart-box"><canvas id="thresholdChart"></canvas></div>
+      </div>
+      <div class="viz-card">
+        <div class="viz-head">
+          <div>
+            <h3>Sensibilidade de Threshold (Matplotlib)</h3>
+            <div class="viz-cap">Impacto operacional de cada limiar na carteira de 1.000.000.</div>
+          </div>
+          <span class="pill pill-bw">Figura</span>
+        </div>
+        <div class="figure-frame">
+          <img src="./assets/threshold_sensitivity.png" alt="Sensibilidade ao threshold de decisão" loading="lazy" />
+        </div>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Threshold</th>
+            <th>Recall</th>
+            <th>Precisão</th>
+            <th>F1-Score</th>
+            <th>TN</th>
+            <th>FP (Atrito)</th>
+            <th>FN (Fraude Perdida)</th>
+            <th>TP</th>
+          </tr>
+        </thead>
+        <tbody id="thresholdTableBody">
+          <tr>
+            <td class="mono">0.1</td>
+            <td>99.99%</td>
+            <td>97.55%</td>
+            <td>98.76%</td>
+            <td>910.402</td>
+            <td>2.195</td>
+            <td>6</td>
+            <td>87.397</td>
+          </tr>
+          <tr>
+            <td class="mono">0.3</td>
+            <td>99.98%</td>
+            <td>97.69%</td>
+            <td>98.83%</td>
+            <td>910.535</td>
+            <td>2.062</td>
+            <td>15</td>
+            <td>87.388</td>
+          </tr>
+          <tr class="row-highlight">
+            <td class="mono">0.5 (Padrão)</td>
+            <td>99.94%</td>
+            <td>97.89%</td>
+            <td>98.91%</td>
+            <td>910.714</td>
+            <td>1.883</td>
+            <td>50</td>
+            <td>87.353</td>
+          </tr>
+          <tr>
+            <td class="mono">0.7</td>
+            <td>99.83%</td>
+            <td>98.20%</td>
+            <td>99.01%</td>
+            <td>910.996</td>
+            <td>1.601</td>
+            <td>146</td>
+            <td>87.257</td>
+          </tr>
+          <tr>
+            <td class="mono">0.9</td>
+            <td>99.28%</td>
+            <td>99.11%</td>
+            <td>99.19%</td>
+            <td>911.817</td>
+            <td>780</td>
+            <td>629</td>
+            <td>86.774</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- CAPÍTULO 05 -->
+<section id="cap-05" class="chapter">
+  <div class="container">
+    <div class="ch-num">Capítulo 05 · Importância &amp; Explicabilidade SHAP</div>
+    <h2 class="ch-title">Por dentro da decisão: <span class="serif">Gain, Split e casos SHAP</span></h2>
+    <div class="ch-story">
+      <p>Combinamos a importância estrutural das árvores (<strong>Gain</strong> e <strong>Split</strong> médios nas 5 dobras) com valores <strong>SHAP</strong> calculados via <code>TreeExplainer</code> sobre <code>2.002</code> amostras estratificadas (valor base log-odds = <code>-8.3755</code>).</p>
+    </div>
+
+    <div class="viz-grid">
+      <div class="viz-card">
+        <div class="viz-head">
+          <div>
+            <h3>Importância Real das Features (LightGBM)</h3>
+            <div class="viz-cap" id="fiCaption">Alternância entre ganho médio (Gain) e frequência de divisão (Split).</div>
+          </div>
+          <div class="toggle-group" role="group" aria-label="Modo de importância">
+            <button type="button" class="toggle-btn active" data-fi-mode="gain">Gain</button>
+            <button type="button" class="toggle-btn" data-fi-mode="split">Split</button>
+          </div>
+        </div>
+
+        <div id="featureImportancePending" class="hidden insight-callout">
+          <strong>Aguardando execução local com <code>card_transdata.csv</code></strong>: as importâncias reais (Gain e Split) são carregadas automaticamente de <code>metrics_summary.json</code>.
+        </div>
+
+        <div id="featureImportanceChartWrapper">
+          <div class="chart-box-tall"><canvas id="featureImportanceChart"></canvas></div>
+        </div>
+      </div>
+
+      <div class="viz-card">
+        <div class="viz-head">
+          <div>
+            <h3>Impacto Global Médio |SHAP| (2.002 Amostras)</h3>
+            <div class="viz-cap">Magnitude média em log-odds de cada variável na saída do modelo.</div>
+          </div>
+          <span class="pill pill-accent">TreeExplainer</span>
+        </div>
+        <div class="chart-box-tall"><canvas id="shapGlobalChart"></canvas></div>
+      </div>
+    </div>
+
+    <div class="shap-inspector">
+      <div class="viz-head">
+        <div>
+          <h3>Inspetor Local de Casos Reais (TP · FP · FN)</h3>
+          <div class="viz-cap">Decomposição exata em log-odds a partir do valor base <code>-8.3755</code> para três transações reais do conjunto de teste.</div>
+        </div>
+        <div class="toggle-group" role="group" aria-label="Selecionar caso SHAP">
+          <button type="button" class="toggle-btn active" data-shap-case="true_positive">TP (Verdadeiro Positivo)</button>
+          <button type="button" class="toggle-btn" data-shap-case="false_positive">FP (Falso Positivo)</button>
+          <button type="button" class="toggle-btn" data-shap-case="false_negative">FN (Falso Negativo)</button>
+        </div>
+      </div>
+      <div id="shapCaseMeta" class="shap-case-meta"></div>
+      <div id="shapContribList" class="shap-contrib-list"></div>
+    </div>
+
+    <div class="viz-grid">
+      <div class="viz-card">
+        <h3>Feature Importance Gain vs. Split (Matplotlib)</h3>
+        <div class="viz-cap">Comparação direta entre ganho informacional e número de splits.</div>
+        <div class="figure-frame">
+          <img src="./assets/feature_importance.png" alt="Importância de features Gain e Split" loading="lazy" />
+        </div>
+      </div>
+      <div class="viz-card">
+        <h3>SHAP Summary Beeswarm (Matplotlib)</h3>
+        <div class="viz-cap">Distribuição de impactos SHAP por valor da feature nas 2.002 amostras.</div>
+        <div class="figure-frame">
+          <img src="./assets/shap_summary.png" alt="SHAP summary beeswarm" loading="lazy" />
+        </div>
+      </div>
+    </div>
+
+    <details class="hood">
+      <summary>Abrir o capô · Por que FP e FN aconteceram nos casos inspecionados?</summary>
+      <div class="hood-body">
+        <p>No caso <strong>Falso Positivo</strong> (<code>y_proba = 77.19%</code>), a transação legítima ocorreu online (<code>SHAP +1.563</code>), sem PIN (<code>+0.560</code>) e com valor <code>4.00×</code> acima da mediana (<code>+8.331</code>), superando o efeito protetor do uso de chip (<code>-0.540</code>).</p>
+        <p>No caso <strong>Falso Negativo</strong> (<code>y_proba = 42.66%</code>), a fraude usou chip físico (<code>-0.630</code>) perto de casa (<code>distance_from_home = 4.01</code>, <code>-0.628</code>) e logo após a última transação (<code>0.50</code>, <code>-0.542</code>), ficando abaixo do threshold <code>0.50</code> mesmo com razão de preço <code>4.03×</code>.</p>
+      </div>
+    </details>
+  </div>
+</section>
+
+<footer>
+  <div class="container">
+    <p><strong style="color: var(--text);">MaurícioLab · <code>analise_fraude_ml</code></strong> — Conclusão: arquitetura <code>Pipeline</code> + <code>scale_pos_weight</code> por dobra + <code>StratifiedKFold</code> + <code>SHAP</code> validada localmente em 1.000.000 de transações.</p>
+    <div class="footer-links">
+      <a class="primary-link" href="https://github.com/mauriciofonmarques/analise_fraude_ml" target="_blank" rel="noreferrer">GitHub (código &amp; testes) ↗</a>
+      <a href="https://www.kaggle.com/datasets/dhanushnarayananr/credit-card-fraud" target="_blank" rel="noreferrer">Dataset Kaggle ↗</a>
+      <a href="https://mauriciolab.web.app/?utm_source=analise_fraude_ml&utm_medium=footer">MaurícioLab ↗</a>
+      <a href="https://mauriciomarques.web.app/?utm_source=analise_fraude_ml&utm_medium=footer">Portfólio ↗</a>
+    </div>
+    <p style="margin-top: 10px;">Nota de escopo: dataset sintético de benchmark (Kaggle). Nenhuma base corporativa ou CSV bruto é redistribuído no repositório.</p>
+  </div>
+</footer>
+
+<script>
+const METRICS_FALLBACK = {"source_status":"local_execution","dataset":{"name":"Credit Card Fraud (Dhanush Narayanan - Kaggle)","kaggle_url":"https://www.kaggle.com/datasets/dhanushnarayananr/credit-card-fraud","nature":"synthetic_simulated_benchmark","n_rows":1000000,"n_cols":8,"n_normal":912597,"n_fraud":87403,"fraud_pct":8.7403,"total_nulls":0,"n_duplicates":0},"eda":{"n_rows":1000000,"n_cols":8,"columns":["distance_from_home","distance_from_last_transaction","ratio_to_median_purchase_price","repeat_retailer","used_chip","used_pin_number","online_order","fraud"],"dtypes":{"distance_from_home":"float64","distance_from_last_transaction":"float64","ratio_to_median_purchase_price":"float64","repeat_retailer":"float64","used_chip":"float64","used_pin_number":"float64","online_order":"float64","fraud":"float64"},"null_counts":{"distance_from_home":0,"distance_from_last_transaction":0,"ratio_to_median_purchase_price":0,"repeat_retailer":0,"used_chip":0,"used_pin_number":0,"online_order":0,"fraud":0},"total_nulls":0,"n_duplicates":0,"n_normal":912597,"n_fraud":87403,"fraud_pct":8.7403,"describe":{"distance_from_home":{"count":1000000.0,"mean":26.62879219257128,"std":65.39078439904469,"min":0.0048743850667442,"25%":3.878007992837444,"50%":9.967760078697681,"75%":25.743985056553438,"max":10632.723672241103},"distance_from_last_transaction":{"count":1000000.0,"mean":5.036519397861618,"std":25.8430932612468,"min":0.000118281615244,"25%":0.29667064195987203,"50%":0.9986501239499769,"75%":3.355747690188531,"max":11851.10456494614},"ratio_to_median_purchase_price":{"count":1000000.0,"mean":1.8241819784044924,"std":2.7995889000687773,"min":0.004399239615964,"25%":0.4756733234301026,"50%":0.9977169368730889,"75%":2.096370265022636,"max":267.8029421832708},"repeat_retailer":{"count":1000000.0,"mean":0.881536,"std":0.3231569048223868,"min":0.0,"25%":1.0,"50%":1.0,"75%":1.0,"max":1.0},"used_chip":{"count":1000000.0,"mean":0.350399,"std":0.47709513560585415,"min":0.0,"25%":0.0,"50%":0.0,"75%":1.0,"max":1.0},"used_pin_number":{"count":1000000.0,"mean":0.100608,"std":0.30080911027115,"min":0.0,"25%":0.0,"50%":0.0,"75%":0.0,"max":1.0},"online_order":{"count":1000000.0,"mean":0.650552,"std":0.4767958920023563,"min":0.0,"25%":0.0,"50%":1.0,"75%":1.0,"max":1.0},"fraud":{"count":1000000.0,"mean":0.087403,"std":0.2824248490391653,"min":0.0,"25%":0.0,"50%":0.0,"75%":0.0,"max":1.0}},"continuous_by_class":{"distance_from_home":{"0":{"mean":22.832976018240714,"median":9.673846874619178,"std":52.8286549875524},"1":{"mean":66.26187633436918,"median":15.454218943419592,"std":134.3916080582911}},"distance_from_last_transaction":{"0":{"mean":4.301390735421377,"median":0.9850742801014633,"std":22.472359426545196},"1":{"mean":12.71218512966691,"median":1.1576311689581915,"std":47.99769734103053}},"ratio_to_median_purchase_price":{"0":{"mean":1.42364185545806,"median":0.9139503515063298,"std":1.9461520252234425},"1":{"mean":6.006323490486969,"median":5.071293754233763,"std":5.5643195516284525}}},"binary_fraud_rates":{"repeat_retailer":{"rate_when_0":0.08844881145326851,"rate_when_1":0.08726246006969653,"count_1":881536,"count_0":118464},"used_chip":{"rate_when_0":0.10005064647375851,"rate_when_1":0.06395566197392116,"count_0":649601,"count_1":350399},"used_pin_number":{"rate_when_0":0.09687655660713015,"rate_when_1":0.0027135019083969467,"count_0":899392,"count_1":100608},"online_order":{"rate_when_0":0.013426890410018086,"rate_when_1":0.12713972134433527,"count_1":650552,"count_0":349448}}},"cv_metrics":{"recall":{"mean":0.9994279418373424,"std":0.00038797860941138066},"precision":{"mean":0.978909231048292,"std":0.003282702783890176},"f1":{"mean":0.9890595336441063,"std":0.0017311728458773838},"roc_auc":{"mean":0.99997868535667,"std":5.288969308866038e-06},"pr_auc":{"mean":0.9997745202703754,"std":5.613411605454009e-05}},"folds":[{"fold":1,"scale_pos_weight":10.441156700942464,"recall":0.9995995423340961,"precision":0.9769093145476909,"f1":0.9881241870723294,"roc_auc":0.9999728558633242,"pr_auc":0.999711023809783,"confusion_matrix":{"tn":182107,"fp":413,"fn":7,"tp":17473}},{"fold":2,"scale_pos_weight":10.441156700942464,"recall":0.9996567505720824,"precision":0.9760920567534354,"f1":0.9877338759821378,"roc_auc":0.9999813054561338,"pr_auc":0.9998037944648339,"confusion_matrix":{"tn":182092,"fp":428,"fn":6,"tp":17474}},{"fold":3,"scale_pos_weight":10.441320328365894,"recall":0.999771180138436,"precision":0.9852858270379975,"f1":0.9924756523467446,"roc_auc":0.9999739482797503,"pr_auc":0.9997237244525032,"confusion_matrix":{"tn":182258,"fp":261,"fn":4,"tp":17477}},{"fold":4,"scale_pos_weight":10.441320328365894,"recall":0.9986842857960071,"precision":0.9783132530120482,"f1":0.9883938175847817,"roc_auc":0.9999874022705505,"pr_auc":0.9998653623421813,"confusion_matrix":{"tn":182132,"fp":387,"fn":23,"tp":17458}},{"fold":5,"scale_pos_weight":10.441320328365894,"recall":0.99942795034609,"precision":0.9779457038902882,"f1":0.9885701352345385,"roc_auc":0.999977914913591,"pr_auc":0.9997686962825759,"confusion_matrix":{"tn":182125,"fp":394,"fn":10,"tp":17471}}],"fold_5_confusion_matrix":{"tn":182125,"fp":394,"fn":10,"tp":17471},"oof_confusion_matrix":{"tn":910714,"fp":1883,"fn":50,"tp":87353},"oof_classification_report":{"0":{"precision":0.9999451010360533,"recall":0.9979366576922782,"f1-score":0.998939869833785,"support":912597.0},"1":{"precision":0.978898650768748,"recall":0.9994279372561583,"f1-score":0.9890567768159919,"support":87403.0},"accuracy":0.998067,"macro avg":{"precision":0.9894218759024007,"recall":0.9986822974742182,"f1-score":0.9939983233248885,"support":1000000.0},"weighted avg":{"precision":0.99810557814334,"recall":0.998067,"f1-score":0.9980760578547507,"support":1000000.0}},"oof_roc_auc":0.9999812207406725,"oof_pr_auc":0.9998036722446928,"roc_curve":[{"x":0.0,"y":0.0},{"x":0.0,"y":0.856355045021338},{"x":0.0,"y":0.9161127192430466},{"x":0.0,"y":0.953640035239065},{"x":3.835208750412285e-05,"y":0.9664656819559969},{"x":0.00021038859430833106,"y":0.9773119915792364},{"x":0.0004700870154076772,"y":0.9863849066965665},{"x":0.0007889572286562415,"y":0.9922199466837522},{"x":0.001202063999772079,"y":0.9952289967163599},{"x":0.0015559989787386984,"y":0.9972083338100522},{"x":0.0019066466359192503,"y":0.9989245220415776},{"x":0.002549865932059825,"y":0.9999771174902463},{"x":0.0036368736693195352,"y":1.0},{"x":0.004574856152277511,"y":1.0},{"x":0.0058930721884906485,"y":1.0},{"x":0.007842454007628778,"y":1.0},{"x":0.009821421722841518,"y":1.0},{"x":0.012566335414208023,"y":1.0},{"x":0.015465753229519711,"y":1.0},{"x":0.01956285194888872,"y":1.0},{"x":0.023184384783206606,"y":1.0},{"x":0.02542524246737607,"y":1.0},{"x":0.029784231155701803,"y":1.0},{"x":0.03375531587327155,"y":1.0},{"x":0.03685306876967599,"y":1.0},{"x":0.0397097514017688,"y":1.0},{"x":0.04226728775132945,"y":1.0},{"x":0.04633480057462385,"y":1.0},{"x":0.048750982087383585,"y":1.0},{"x":0.05212158269203164,"y":1.0},{"x":0.05588447036315044,"y":1.0},{"x":0.060099912666817884,"y":1.0},{"x":0.06430330145726974,"y":1.0},{"x":0.06891979701883745,"y":1.0},{"x":0.07347821656218462,"y":1.0},{"x":0.0762264175753372,"y":1.0},{"x":0.07964961532856234,"y":1.0},{"x":0.08242630646386083,"y":1.0},{"x":0.08554707061276774,"y":1.0},{"x":0.08792270849016598,"y":1.0},{"x":0.0905043518661578,"y":1.0},{"x":0.09222362116027118,"y":1.0},{"x":0.09474280542232771,"y":1.0},{"x":0.09723678688402439,"y":1.0},{"x":0.09907001666672145,"y":1.0},{"x":0.10261265377817372,"y":1.0},{"x":0.1051055394659417,"y":1.0},{"x":0.11009021506754899,"y":1.0},{"x":0.1134542410286249,"y":1.0},{"x":0.11779021846444816,"y":1.0},{"x":0.12364165124364862,"y":1.0},{"x":0.12733331360940262,"y":1.0},{"x":0.13355073488078528,"y":1.0},{"x":0.14582888175174805,"y":1.0},{"x":0.15564920770066087,"y":1.0},{"x":0.1663636851753841,"y":1.0},{"x":0.18223816208030488,"y":1.0},{"x":0.18445820005982927,"y":1.0},{"x":0.18751540932087218,"y":1.0},{"x":0.1899041964854147,"y":1.0},{"x":0.19523732819634515,"y":1.0},{"x":0.19834932615382256,"y":1.0},{"x":0.2012728509955654,"y":1.0},{"x":0.20620054635288085,"y":1.0},{"x":0.20993056080613898,"y":1.0},{"x":0.21298667429325321,"y":1.0},{"x":0.21797354144271788,"y":1.0},{"x":0.22158630808560625,"y":1.0},{"x":0.22533823801743816,"y":1.0},{"x":0.2350643274084837,"y":1.0},{"x":0.23929182322536674,"y":1.0},{"x":0.24166965265062235,"y":1.0},{"x":0.24402994969301894,"y":1.0},{"x":0.24614479337538914,"y":1.0},{"x":0.25153161800882534,"y":1.0},{"x":0.25762412105233745,"y":1.0},{"x":0.264515443289864,"y":1.0},{"x":0.2709487320251984,"y":1.0},{"x":0.28297485089256263,"y":1.0},{"x":0.28955497333434144,"y":1.0},{"x":0.2985359364538783,"y":1.0},{"x":0.3091485069532335,"y":1.0},{"x":0.33974908968580875,"y":1.0},{"x":0.3825193376704065,"y":1.0},{"x":0.389389840203288,"y":1.0},{"x":0.3958735345393421,"y":1.0},{"x":0.40062261874628124,"y":1.0},{"x":0.404854497658879,"y":1.0},{"x":0.40858451211213714,"y":1.0},{"x":0.41337523572836643,"y":1.0},{"x":0.4163765605190462,"y":1.0},{"x":0.4205120113259193,"y":1.0},{"x":0.4242255891702471,"y":1.0},{"x":0.4304353400241289,"y":1.0},{"x":0.4388574584400343,"y":1.0},{"x":0.45019214395839563,"y":1.0},{"x":0.4577003869177742,"y":1.0},{"x":0.4669048879187637,"y":1.0},{"x":0.472957943100843,"y":1.0},{"x":0.4823311932868506,"y":1.0},{"x":0.48829549078070605,"y":1.0},{"x":0.4912365480053079,"y":1.0},{"x":0.49458085003566743,"y":1.0},{"x":0.497523003034198,"y":1.0},{"x":0.49994795073838727,"y":1.0},{"x":0.5071055460405852,"y":1.0},{"x":0.5102000116152037,"y":1.0},{"x":0.5122830778536419,"y":1.0},{"x":0.5159221430708187,"y":1.0},{"x":0.5186243215789664,"y":1.0},{"x":0.5210251622567245,"y":1.0},{"x":0.5275702199327852,"y":1.0},{"x":0.533692308872372,"y":1.0},{"x":0.5365226929301762,"y":1.0},{"x":0.5402384623223614,"y":1.0},{"x":0.5457228108354509,"y":1.0},{"x":0.5504149147980981,"y":1.0},{"x":0.5535718394866518,"y":1.0},{"x":0.5569249077084408,"y":1.0},{"x":0.5609540684442311,"y":1.0},{"x":0.5730930520262504,"y":1.0},{"x":0.5782968824135954,"y":1.0},{"x":0.5822219446261603,"y":1.0},{"x":0.5868274824484411,"y":1.0},{"x":0.589577875009451,"y":1.0},{"x":0.5917727101886155,"y":1.0},{"x":0.6023228215740354,"y":1.0},{"x":0.6117136041429021,"y":1.0},{"x":0.6184931574397023,"y":1.0},{"x":0.6231512924105602,"y":1.0},{"x":0.6315142390343164,"y":1.0},{"x":0.634636098957152,"y":1.0},{"x":0.6385414372390004,"y":1.0},{"x":0.6484669574850673,"y":1.0},{"x":0.6629574719180537,"y":1.0},{"x":0.6726232937430213,"y":1.0},{"x":0.6762404434816244,"y":1.0},{"x":0.6809555586967742,"y":1.0},{"x":0.6860925468744692,"y":1.0},{"x":0.690289361021349,"y":1.0},{"x":0.6937224207399323,"y":1.0},{"x":0.703148268074517,"y":1.0},{"x":0.7107573222353349,"y":1.0},{"x":0.7154483304240535,"y":1.0},{"x":0.7209425409025013,"y":1.0},{"x":0.739239773963754,"y":1.0},{"x":0.7428897969202178,"y":1.0},{"x":0.7762889862666653,"y":1.0},{"x":0.7812988646686325,"y":1.0},{"x":0.7871130411342575,"y":1.0},{"x":0.7949686444290306,"y":1.0},{"x":0.7988323433015888,"y":1.0},{"x":0.8041194525075143,"y":1.0},{"x":0.817303804417503,"y":1.0},{"x":0.8216671762015435,"y":1.0},{"x":0.8241743069503844,"y":1.0},{"x":0.8265400828624245,"y":1.0},{"x":0.8306974491478714,"y":1.0},{"x":0.8329120082577524,"y":1.0},{"x":0.8363516426199078,"y":1.0},{"x":0.8409834790164772,"y":1.0},{"x":0.8448406032454632,"y":1.0},{"x":0.8471581651046409,"y":1.0},{"x":0.8509002330711146,"y":1.0},{"x":0.8542576843886184,"y":1.0},{"x":0.8577597778647091,"y":1.0},{"x":0.8610328545897039,"y":1.0},{"x":0.8655518262716182,"y":1.0},{"x":0.869308139299165,"y":1.0},{"x":0.8724880752402211,"y":1.0},{"x":0.8763802642349252,"y":1.0},{"x":0.8814975284819039,"y":1.0},{"x":0.8899229342195953,"y":1.0},{"x":0.8962466455620608,"y":1.0},{"x":0.8999591276324599,"y":1.0},{"x":0.9039159672889567,"y":1.0},{"x":0.9077588464568698,"y":1.0},{"x":0.9153744752612599,"y":1.0},{"x":0.9269852958096509,"y":1.0},{"x":0.9332060044028196,"y":1.0},{"x":0.9361317207924199,"y":1.0},{"x":0.9396371015902967,"y":1.0},{"x":0.9423392800984444,"y":1.0},{"x":0.9446820447579819,"y":1.0},{"x":0.9470741192443105,"y":1.0},{"x":0.9527885802824247,"y":1.0},{"x":0.9561427442781425,"y":1.0},{"x":0.9594399280295683,"y":1.0},{"x":0.9651642510330408,"y":1.0},{"x":0.9668933822925124,"y":1.0},{"x":0.9687868796412874,"y":1.0},{"x":0.9735359638482265,"y":1.0},{"x":0.9754009710748556,"y":1.0},{"x":0.9789216927077341,"y":1.0},{"x":0.982821552119939,"y":1.0},{"x":0.9871136985986148,"y":1.0},{"x":0.9917543011866136,"y":1.0},{"x":0.9948827357530213,"y":1.0},{"x":0.9990236654295379,"y":1.0},{"x":1.0,"y":1.0}],"pr_curve":[{"x":1.0,"y":0.087403},{"x":1.0,"y":0.08744077441454709},{"x":1.0,"y":0.0875259739934608},{"x":1.0,"y":0.0878258816200003},{"x":1.0,"y":0.08808211309193885},{"x":1.0,"y":0.08844434370275625},{"x":1.0,"y":0.08877898549620569},{"x":1.0,"y":0.08906803790051218},{"x":1.0,"y":0.08937679718912463},{"x":1.0,"y":0.08953711718818028},{"x":1.0,"y":0.08989839978112445},{"x":1.0,"y":0.09002377205197716},{"x":1.0,"y":0.09019210051636817},{"x":1.0,"y":0.09052427707349407},{"x":1.0,"y":0.09088044952045052},{"x":1.0,"y":0.09123810239611845},{"x":1.0,"y":0.09148764906793615},{"x":1.0,"y":0.09191665948044682},{"x":1.0,"y":0.09211631551600756},{"x":1.0,"y":0.09232776287156952},{"x":1.0,"y":0.09255978320150547},{"x":1.0,"y":0.0929367318229329},{"x":1.0,"y":0.09329355506692569},{"x":1.0,"y":0.09375680491208724},{"x":1.0,"y":0.09504086399401503},{"x":1.0,"y":0.09558968279313527},{"x":1.0,"y":0.09588635333895759},{"x":1.0,"y":0.09641181655027417},{"x":1.0,"y":0.09707712368356165},{"x":1.0,"y":0.09764509126821426},{"x":1.0,"y":0.09831962455341475},{"x":1.0,"y":0.09877786366862408},{"x":1.0,"y":0.09915381814180324},{"x":1.0,"y":0.09947260841459306},{"x":1.0,"y":0.10000148738525681},{"x":1.0,"y":0.10038222032337125},{"x":1.0,"y":0.10077004580613846},{"x":1.0,"y":0.10114659735546601},{"x":1.0,"y":0.10154685169091779},{"x":1.0,"y":0.1018115781650782},{"x":1.0,"y":0.10223565562504898},{"x":1.0,"y":0.10274280971955937},{"x":1.0,"y":0.1031014299229243},{"x":1.0,"y":0.10337250078354612},{"x":1.0,"y":0.10384325671690733},{"x":1.0,"y":0.1041305280213496},{"x":1.0,"y":0.1044173972049593},{"x":1.0,"y":0.10490428712542113},{"x":1.0,"y":0.10648591485805207},{"x":1.0,"y":0.10719309670717543},{"x":1.0,"y":0.10757623311486507},{"x":1.0,"y":0.10859431104617212},{"x":1.0,"y":0.10944993901568562},{"x":1.0,"y":0.11158432817433113},{"x":1.0,"y":0.11438925563157977},{"x":1.0,"y":0.1151075441581634},{"x":1.0,"y":0.11775349139243439},{"x":1.0,"y":0.11834950089097596},{"x":1.0,"y":0.11895189826559387},{"x":1.0,"y":0.12057448874860668},{"x":1.0,"y":0.12155986270048344},{"x":1.0,"y":0.1222433257994495},{"x":1.0,"y":0.12294229927967287},{"x":1.0,"y":0.12389574969948515},{"x":1.0,"y":0.12449895874582288},{"x":1.0,"y":0.1253846407652504},{"x":1.0,"y":0.12851586910652188},{"x":1.0,"y":0.13032891264087415},{"x":1.0,"y":0.13089924997603758},{"x":1.0,"y":0.1316240860798},{"x":1.0,"y":0.13307581863941498},{"x":1.0,"y":0.1340785636598203},{"x":1.0,"y":0.1354130032302794},{"x":1.0,"y":0.13721617713780646},{"x":1.0,"y":0.1393422760157767},{"x":1.0,"y":0.13990255177337205},{"x":1.0,"y":0.14059885980490566},{"x":1.0,"y":0.14156464050456183},{"x":1.0,"y":0.14275541153469867},{"x":1.0,"y":0.14421200086458233},{"x":1.0,"y":0.14628582331488366},{"x":1.0,"y":0.14721720192487464},{"x":1.0,"y":0.14799669474104854},{"x":1.0,"y":0.14862180958696797},{"x":1.0,"y":0.14990935426275087},{"x":1.0,"y":0.1513036945224403},{"x":1.0,"y":0.15186339019037873},{"x":1.0,"y":0.1532770167774701},{"x":1.0,"y":0.1549533737545651},{"x":1.0,"y":0.15578829916743459},{"x":1.0,"y":0.1564273505803184},{"x":1.0,"y":0.15742586918971688},{"x":1.0,"y":0.1580124380807752},{"x":1.0,"y":0.15870966570427267},{"x":1.0,"y":0.16073287260610028},{"x":1.0,"y":0.16143170601968143},{"x":1.0,"y":0.162253124750549},{"x":1.0,"y":0.16317123804260975},{"x":1.0,"y":0.1640859375293336},{"x":1.0,"y":0.1665082289200007},{"x":1.0,"y":0.168630742219907},{"x":1.0,"y":0.17073466126741718},{"x":1.0,"y":0.1733643024607365},{"x":1.0,"y":0.177847910663997},{"x":1.0,"y":0.18017187889731998},{"x":1.0,"y":0.18281895478837445},{"x":1.0,"y":0.1850715486611359},{"x":1.0,"y":0.18648360323454735},{"x":1.0,"y":0.1876128267817777},{"x":1.0,"y":0.18892472235071353},{"x":1.0,"y":0.1908591643101246},{"x":1.0,"y":0.1926975854101628},{"x":1.0,"y":0.1945670031031704},{"x":1.0,"y":0.19731533927366066},{"x":1.0,"y":0.19998261080463925},{"x":1.0,"y":0.21987899523276436},{"x":1.0,"y":0.2375139609392621},{"x":1.0,"y":0.24317248517088264},{"x":1.0,"y":0.24931113760703752},{"x":1.0,"y":0.2551867704507366},{"x":1.0,"y":0.262305266032634},{"x":1.0,"y":0.2668101408794664},{"x":1.0,"y":0.27324452669982585},{"x":1.0,"y":0.27900391996629087},{"x":1.0,"y":0.28113892739852486},{"x":1.0,"y":0.28301880682848485},{"x":1.0,"y":0.28517872000261024},{"x":1.0,"y":0.287800509066722},{"x":1.0,"y":0.2976292633758309},{"x":1.0,"y":0.301268109073236},{"x":1.0,"y":0.3049023404114296},{"x":1.0,"y":0.30849460505927906},{"x":1.0,"y":0.31300987702070665},{"x":1.0,"y":0.316938206423399},{"x":1.0,"y":0.3222503659296456},{"x":1.0,"y":0.3256287884714973},{"x":1.0,"y":0.32910729885230594},{"x":1.0,"y":0.335251180434891},{"x":1.0,"y":0.3380912041281299},{"x":1.0,"y":0.3418252214552494},{"x":1.0,"y":0.35764177308940326},{"x":1.0,"y":0.36690496480100077},{"x":1.0,"y":0.3869512475871717},{"x":1.0,"y":0.39706436855757915},{"x":1.0,"y":0.42045334282608066},{"x":1.0,"y":0.43111518864341486},{"x":1.0,"y":0.4376890411233299},{"x":1.0,"y":0.4509423546225164},{"x":1.0,"y":0.45962148262280256},{"x":1.0,"y":0.4681542820720204},{"x":1.0,"y":0.4777869493202429},{"x":1.0,"y":0.48619887855458144},{"x":1.0,"y":0.49213955112107116},{"x":1.0,"y":0.4963513183524428},{"x":1.0,"y":0.5027466048512806},{"x":1.0,"y":0.5093889873181648},{"x":1.0,"y":0.5136760073346185},{"x":1.0,"y":0.5196898616388101},{"x":1.0,"y":0.526651000241022},{"x":1.0,"y":0.5334395293198574},{"x":1.0,"y":0.5426297393107473},{"x":1.0,"y":0.5535514107476488},{"x":1.0,"y":0.5603690358649519},{"x":1.0,"y":0.5761416969888731},{"x":1.0,"y":0.5898633372701197},{"x":1.0,"y":0.6069863536928366},{"x":1.0,"y":0.6235321814316492},{"x":1.0,"y":0.6407562717182529},{"x":1.0,"y":0.6576203087850242},{"x":1.0,"y":0.6687094503611213},{"x":1.0,"y":0.6866932220834218},{"x":1.0,"y":0.7012210776290877},{"x":1.0,"y":0.7157961115751887},{"x":1.0,"y":0.7305927294308426},{"x":1.0,"y":0.7558263215697126},{"x":1.0,"y":0.7750141874157622},{"x":1.0,"y":0.7982592335513097},{"x":1.0,"y":0.8198463544353666},{"x":1.0,"y":0.846616555919332},{"x":1.0,"y":0.8794473959591081},{"x":1.0,"y":0.9024015032625754},{"x":1.0,"y":0.9158859897306927},{"x":1.0,"y":0.928939620997141},{"x":1.0,"y":0.9457356791966933},{"x":1.0,"y":0.9537335093787851},{"x":1.0,"y":0.9597553476523037},{"x":0.9999885587451232,"y":0.9670074349442379},{"x":0.9999542349804926,"y":0.974662934505024},{"x":0.9995194672951729,"y":0.9783085847387399},{"x":0.9985011956111346,"y":0.9815437562561156},{"x":0.9970939212612839,"y":0.9841562020056013},{"x":0.9952289967163599,"y":0.9875906856344873},{"x":0.9923686829971511,"y":0.991517867349505},{"x":0.987323089596467,"y":0.9947779775902614},{"x":0.9799205976911548,"y":0.9970547490716057},{"x":0.9689713167740238,"y":0.9992095141461573},{"x":0.9567291740558105,"y":1.0},{"x":0.9280345068247086,"y":1.0},{"x":0.8605311030513827,"y":1.0},{"x":0.0,"y":1.0}],"threshold_sensitivity":[{"threshold":0.1,"recall":0.9999313524707389,"precision":0.9755000446468435,"f1":0.9875646204695048,"tn":910402,"fp":2195,"fn":6,"tp":87397},{"threshold":0.3,"recall":0.9998283811768475,"precision":0.9769480156512018,"f1":0.9882557830514608,"tn":910535,"fp":2062,"fn":15,"tp":87388},{"threshold":0.5,"recall":0.9994279372561583,"precision":0.978898650768748,"f1":0.9890567768159919,"tn":910714,"fp":1883,"fn":50,"tp":87353},{"threshold":0.7,"recall":0.9983295767879821,"precision":0.9819824889148979,"f1":0.9900885618486223,"tn":910996,"fp":1601,"fn":146,"tp":87257},{"threshold":0.9,"recall":0.9928034506824709,"precision":0.9910912122804212,"f1":0.9919465925913225,"tn":911817,"fp":780,"fn":629,"tp":86774}],"feature_importances":[{"feature":"ratio_to_median_purchase_price","label_pt":"Proporção do Preço à Mediana","gain":3892281.150268984,"split":436.8},{"feature":"distance_from_home","label_pt":"Distância de Casa","gain":2876484.928769159,"split":675.6},{"feature":"distance_from_last_transaction","label_pt":"Distância da Última Transação","gain":1702506.5180767297,"split":756.8},{"feature":"online_order","label_pt":"Pedido Online","gain":348686.17747330666,"split":349.4},{"feature":"used_chip","label_pt":"Uso de Chip","gain":184519.43426213265,"split":332.4},{"feature":"used_pin_number","label_pt":"Uso de PIN","gain":125697.80707025528,"split":332.4},{"feature":"repeat_retailer","label_pt":"Mesmo Varejista","gain":85208.62575511933,"split":116.6}],"baselines":{"dummy_most_frequent":{"recall_mean":0.0,"recall_std":0.0,"precision_mean":0.0,"precision_std":0.0,"f1_mean":0.0,"f1_std":0.0,"roc_auc_mean":0.5,"roc_auc_std":0.0,"pr_auc_mean":0.08740300000000001,"pr_auc_std":2.449489742778829e-06},"logistic_regression_balanced":{"recall_mean":0.9493610493354211,"recall_std":0.001620088698466245,"precision_mean":0.5744302265453023,"precision_std":0.0017905758230493017,"f1_mean":0.7157682672819299,"f1_std":0.0016602879420705991,"roc_auc_mean":0.9794003438389879,"roc_auc_std":0.00018914494990927307,"pr_auc_mean":0.7552747344703217,"pr_auc_std":0.0027961186469915526}},"shap":{"sample_size":2002,"base_value":-8.375501543126587,"global_mean_abs_shap":[{"feature":"ratio_to_median_purchase_price","mean_abs_shap":2.4048603175873287},{"feature":"online_order","mean_abs_shap":1.172627985375193},{"feature":"distance_from_home","mean_abs_shap":0.8239699965281142},{"feature":"used_pin_number","mean_abs_shap":0.576318293642662},{"feature":"used_chip","mean_abs_shap":0.5273699351532897},{"feature":"distance_from_last_transaction","mean_abs_shap":0.31821041971875147},{"feature":"repeat_retailer","mean_abs_shap":0.07668631551572966}],"individual_cases":{"true_positive":{"y_true":1,"y_pred":1,"y_proba":0.9999643300067472,"base_value":-8.375501543126587,"raw_features":{"distance_from_home":2.762527876565019,"distance_from_last_transaction":58.01330565642121,"ratio_to_median_purchase_price":6.498838024468919,"repeat_retailer":1.0,"used_chip":0.0,"used_pin_number":0.0,"online_order":1.0},"shap_values":{"distance_from_home":-0.22503431994155926,"distance_from_last_transaction":5.041342652858002,"ratio_to_median_purchase_price":10.187683570462978,"repeat_retailer":-0.064549558752152,"used_chip":0.4991103521689128,"used_pin_number":0.7480195280745568,"online_order":2.430094395375908}},"false_positive":{"y_true":0,"y_pred":1,"y_proba":0.7718753988965754,"base_value":-8.375501543126587,"raw_features":{"distance_from_home":8.826660758862396,"distance_from_last_transaction":0.610421409928841,"ratio_to_median_purchase_price":3.998766986503962,"repeat_retailer":1.0,"used_chip":1.0,"used_pin_number":0.0,"online_order":1.0},"shap_values":{"distance_from_home":-0.25580805904410875,"distance_from_last_transaction":-0.0381365680714104,"ratio_to_median_purchase_price":8.33068697420591,"repeat_retailer":-0.025718875168543376,"used_chip":-0.5399239741452039,"used_pin_number":0.5600441574431875,"online_order":1.5632890487645397}},"false_negative":{"y_true":1,"y_pred":0,"y_proba":0.4265934750609524,"base_value":-8.375501543126587,"raw_features":{"distance_from_home":4.009201732073238,"distance_from_last_transaction":0.5027495749474105,"ratio_to_median_purchase_price":4.028430640994389,"repeat_retailer":1.0,"used_chip":1.0,"used_pin_number":0.0,"online_order":1.0},"shap_values":{"distance_from_home":-0.6282272326622679,"distance_from_last_transaction":-0.5423319351593259,"ratio_to_median_purchase_price":7.804638372958236,"repeat_retailer":-0.025846265371736857,"used_chip":-0.6304239443050258,"used_pin_number":0.541749386740825,"online_order":1.560179738861398}}}},"artifact_path":"artifacts/fraud_pipeline.joblib","pending_local_execution":[]};
+
+(function initAmbientCanvas() {
+  if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const canvas = document.getElementById("bg-canvas");
+  if (!canvas || !canvas.getContext) return;
+  const ctx = canvas.getContext("2d");
+  let w = 0, h = 0, t = 0;
+  const nodes = Array.from({ length: 30 }, (_, i) => ({
+    x: ((i * 71) % 100) / 100,
+    y: ((i * 43) % 100) / 100,
+    vx: (((i * 17) % 11) - 5) * 0.00007,
+    vy: (((i * 23) % 11) - 5) * 0.00007,
+    r: 1.4 + (i % 3) * 0.85,
+    alert: i % 7 === 0
+  }));
+
+  function resize() {
+    w = canvas.width = window.innerWidth;
+    h = canvas.height = window.innerHeight;
+  }
+  resize();
+  window.addEventListener("resize", resize);
+
+  function frame() {
+    t += 0.004;
+    ctx.clearRect(0, 0, w, h);
+
+    for (let k = 0; k < 2; k++) {
+      ctx.beginPath();
+      const baseY = k === 0 ? h * 0.54 : h * 0.68;
+      for (let x = 0; x <= w; x += 20) {
+        const nx = x / w;
+        const spike = Math.exp(-Math.pow((nx - 0.62) * 5.2, 2)) * -95;
+        const y = baseY + spike + Math.sin(nx * 12 + t * (1.1 + k * 0.4)) * (12 + k * 5);
+        if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = k === 0 ? "rgba(56, 189, 248, 0.22)" : "rgba(244, 244, 241, 0.08)";
+      ctx.lineWidth = k === 0 ? 1.7 : 1.0;
+      ctx.stroke();
+    }
+
+    for (let i = 0; i < nodes.length; i++) {
+      const a = nodes[i];
+      a.x += a.vx; a.y += a.vy;
+      if (a.x < 0 || a.x > 1) a.vx *= -1;
+      if (a.y < 0 || a.y > 1) a.vy *= -1;
+      const ax = a.x * w, ay = a.y * h;
+      for (let j = i + 1; j < nodes.length; j++) {
+        const b = nodes[j];
+        const bx = b.x * w, by = b.y * h;
+        const dist = Math.hypot(ax - bx, ay - by);
+        if (dist < 165) {
+          ctx.beginPath();
+          ctx.moveTo(ax, ay); ctx.lineTo(bx, by);
+          ctx.strokeStyle = `rgba(56, 189, 248, ${(1 - dist / 165) * 0.13})`;
+          ctx.lineWidth = 0.8;
+          ctx.stroke();
+        }
+      }
+      ctx.beginPath();
+      ctx.arc(ax, ay, a.r, 0, Math.PI * 2);
+      ctx.fillStyle = a.alert ? "rgba(248, 113, 113, 0.42)" : "rgba(125, 211, 252, 0.34)";
+      ctx.fill();
+    }
+    requestAnimationFrame(frame);
+  }
+  frame();
+})();
+
+document.addEventListener("DOMContentLoaded", async () => {
+  const chartInstances = {};
+  let activeSummary = METRICS_FALLBACK;
+  let activeFiMode = "gain";
+  let activeShapCase = "true_positive";
+
+  if (typeof Chart !== "undefined" && Chart.defaults) {
+    Chart.defaults.color = "#9ca8a1";
+    Chart.defaults.font.family = "'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif";
+  }
+
+  function createOrReplaceChart(canvasId, config) {
+    const canvas = document.getElementById(canvasId);
+    if (!canvas || typeof Chart === "undefined") return null;
+    if (chartInstances[canvasId]) {
+      chartInstances[canvasId].destroy();
+      delete chartInstances[canvasId];
+    }
+    chartInstances[canvasId] = new Chart(canvas, config);
+    return chartInstances[canvasId];
+  }
+
+  const FEATURE_LABELS_PT = {
+    ratio_to_median_purchase_price: "Razão Preço / Mediana",
+    distance_from_home: "Distância de Casa",
+    distance_from_last_transaction: "Distância da Última Transação",
+    online_order: "Pedido Online",
+    used_chip: "Uso de Chip",
+    used_pin_number: "Uso de PIN",
+    repeat_retailer: "Mesmo Varejista"
+  };
+
+  function fmtIntPT(n) {
+    return Number(n).toLocaleString("pt-BR");
+  }
+
+  function fmtPct(v, decimals) {
+    return (Number(v) * 100).toFixed(decimals === undefined ? 2 : decimals) + "%";
+  }
+
+  function tooltipTitleCallback() {
+    return {
+      title: function(tooltipItems) {
+        if (!tooltipItems || !tooltipItems.length) return "";
+        const item = tooltipItems[0];
+        const labels = item.chart && item.chart.data ? item.chart.data.labels : null;
+        if (!labels || !labels.length) return "";
+        const label = labels[item.dataIndex];
+        return Array.isArray(label) ? label.join(" ") : label;
+      }
+    };
+  }
+
+  function renderFeatureImportanceChart(summary, mode) {
+    const pendingBox = document.getElementById("featureImportancePending");
+    const chartWrapper = document.getElementById("featureImportanceChartWrapper");
+    const captionEl = document.getElementById("fiCaption");
+    const items = summary && Array.isArray(summary.feature_importances) ? summary.feature_importances.slice() : [];
+
+    if (!items.length) {
+      if (pendingBox) pendingBox.classList.remove("hidden");
+      if (chartWrapper) chartWrapper.classList.add("hidden");
+      return;
+    }
+    if (pendingBox) pendingBox.classList.add("hidden");
+    if (chartWrapper) chartWrapper.classList.remove("hidden");
+
+    const isSplit = mode === "split";
+    items.sort((a, b) => (isSplit ? b.split - a.split : b.gain - a.gain));
+    if (captionEl) {
+      captionEl.textContent = isSplit
+        ? "Número médio de divisões (Split) por feature nas 5 dobras."
+        : "Ganho médio de informação (Gain) por feature nas 5 dobras.";
+    }
+
+    createOrReplaceChart("featureImportanceChart", {
+      type: "bar",
+      data: {
+        labels: items.map((item) => item.label_pt || FEATURE_LABELS_PT[item.feature] || item.feature),
+        datasets: [{
+          label: isSplit ? "Média de Splits" : "Importância Média (Gain)",
+          data: items.map((item) => Number((isSplit ? item.split : item.gain).toFixed(2))),
+          backgroundColor: isSplit ? "rgba(248, 113, 113, 0.78)" : "rgba(56, 189, 248, 0.84)",
+          borderColor: isSplit ? "#f87171" : "#7dd3fc",
+          borderWidth: 1.5,
+          borderRadius: 6
+        }]
+      },
+      options: {
+        indexAxis: "y",
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          x: {
+            beginAtZero: true,
+            grid: { color: "rgba(226, 232, 240, 0.08)" },
+            ticks: {
+              color: "#9aa4b2",
+              maxTicksLimit: 5,
+              callback: (v) => {
+                if (v >= 1_000_000) return (v / 1_000_000).toFixed(1).replace(/\.0$/, "") + "M";
+                if (v >= 1_000) return Math.round(v / 1_000) + "k";
+                return String(v);
+              }
             }
-        });
-    </script>
+          },
+          y: {
+            grid: { display: false },
+            ticks: { color: "#f4f4f1" }
+          }
+        },
+        plugins: {
+          legend: { display: false },
+          tooltip: { callbacks: tooltipTitleCallback() }
+        }
+      }
+    });
+  }
+
+  function renderShapInspector(summary, caseKey) {
+    const metaEl = document.getElementById("shapCaseMeta");
+    const listEl = document.getElementById("shapContribList");
+    const cases = summary && summary.shap && summary.shap.individual_cases ? summary.shap.individual_cases : null;
+    if (!metaEl || !listEl || !cases || !cases[caseKey]) return;
+
+    const c = cases[caseKey];
+    const labelMap = {
+      true_positive: "Verdadeiro Positivo (Fraude Detectada)",
+      false_positive: "Falso Positivo (Alarme Indevido)",
+      false_negative: "Falso Negativo (Fraude Não Interceptada)"
+    };
+    const probaPct = (Number(c.y_proba) * 100).toFixed(3) + "%";
+    metaEl.innerHTML = `
+      <div><div class="kpi-title">Caso</div><div style="font-weight:600;color:var(--text);">${labelMap[caseKey] || caseKey}</div></div>
+      <div><div class="kpi-title">y_true / y_pred</div><div class="mono">${c.y_true} / ${c.y_pred}</div></div>
+      <div><div class="kpi-title">Probabilidade Prevista</div><div class="mono" style="color:var(--accent-bright);font-weight:700;">${probaPct}</div></div>
+      <div><div class="kpi-title">Base Value (log-odds)</div><div class="mono">${Number(c.base_value).toFixed(4)}</div></div>
+    `;
+
+    const entries = Object.keys(c.shap_values).map((feat) => ({
+      feature: feat,
+      shap: Number(c.shap_values[feat]),
+      raw: Number(c.raw_features[feat])
+    }));
+    entries.sort((a, b) => Math.abs(b.shap) - Math.abs(a.shap));
+    const maxAbs = Math.max(...entries.map((e) => Math.abs(e.shap)), 0.001);
+
+    listEl.innerHTML = entries.map((e) => {
+      const widthPct = Math.max(4, Math.round((Math.abs(e.shap) / maxAbs) * 100));
+      const isPos = e.shap >= 0;
+      const rawFmt = Number.isInteger(e.raw) ? String(e.raw) : e.raw.toFixed(2);
+      const shapFmt = (isPos ? "+" : "") + e.shap.toFixed(4);
+      return `
+        <div class="shap-row">
+          <div>
+            <div style="font-size:0.86rem;font-weight:600;color:var(--text);">${FEATURE_LABELS_PT[e.feature] || e.feature}</div>
+            <div style="font-size:0.75rem;color:var(--muted);">valor observado: <span class="mono">${rawFmt}</span></div>
+          </div>
+          <div class="shap-bar-track">
+            <div class="shap-bar-fill ${isPos ? "shap-bar-pos" : "shap-bar-neg"}" style="width:${widthPct}%;"></div>
+          </div>
+          <div class="mono" style="text-align:right;color:${isPos ? "var(--alert-bright)" : "var(--ok-bright)"};font-weight:600;">${shapFmt}</div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  function renderAll(summary) {
+    activeSummary = summary || METRICS_FALLBACK;
+    const ds = activeSummary.dataset || METRICS_FALLBACK.dataset;
+    const cv = activeSummary.cv_metrics || METRICS_FALLBACK.cv_metrics;
+
+    const normalPct = Number(((ds.n_normal / ds.n_rows) * 100).toFixed(2));
+    const fraudPct = Number(((ds.n_fraud / ds.n_rows) * 100).toFixed(2));
+
+    const badge = document.getElementById("statusBadge");
+    if (badge) {
+      badge.textContent = activeSummary.source_status === "local_execution"
+        ? "Execução Local · 1M Linhas"
+        : "Baseline Histórico";
+    }
+
+    const heroRecall = document.getElementById("heroRecall");
+    const heroPrecision = document.getElementById("heroPrecision");
+    const heroPrAuc = document.getElementById("heroPrAuc");
+    const metricRecall = document.getElementById("metricRecall");
+    const metricPrecision = document.getElementById("metricPrecision");
+    const metricF1 = document.getElementById("metricF1");
+    const metricRocAuc = document.getElementById("metricRocAuc");
+    const metricPrAuc = document.getElementById("metricPrAuc");
+
+    if (heroRecall) heroRecall.textContent = fmtPct(cv.recall.mean, 2);
+    if (heroPrecision) heroPrecision.textContent = fmtPct(cv.precision.mean, 2);
+    if (heroPrAuc) heroPrAuc.textContent = fmtPct(cv.pr_auc.mean, 2);
+    if (metricRecall) metricRecall.textContent = fmtPct(cv.recall.mean, 2);
+    if (metricPrecision) metricPrecision.textContent = fmtPct(cv.precision.mean, 2);
+    if (metricF1) metricF1.textContent = fmtPct(cv.f1.mean, 2);
+    if (metricRocAuc) metricRocAuc.textContent = Number(cv.roc_auc.mean).toFixed(4);
+    if (metricPrAuc) metricPrAuc.textContent = fmtPct(cv.pr_auc.mean, 2);
+
+    const oof = activeSummary.oof_confusion_matrix;
+    if (oof) {
+      const elTn = document.getElementById("oofTn");
+      const elFp = document.getElementById("oofFp");
+      const elFn = document.getElementById("oofFn");
+      const elTp = document.getElementById("oofTp");
+      if (elTn) elTn.textContent = fmtIntPT(oof.tn);
+      if (elFp) elFp.textContent = fmtIntPT(oof.fp);
+      if (elFn) elFn.textContent = fmtIntPT(oof.fn);
+      if (elTp) elTp.textContent = fmtIntPT(oof.tp);
+    }
+
+    // 1. Class Distribution Doughnut
+    createOrReplaceChart("classDistributionChart", {
+      type: "doughnut",
+      data: {
+        labels: [
+          `Transações Normais (${normalPct.toFixed(2)}%)`,
+          `Fraudes (${fraudPct.toFixed(2)}%)`
+        ],
+        datasets: [{
+          data: [normalPct, fraudPct],
+          backgroundColor: ["#38bdf8", "#ef4444"],
+          borderColor: "#111317",
+          borderWidth: 4,
+          hoverOffset: 8
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        cutout: "70%",
+        plugins: {
+          legend: {
+            position: "bottom",
+            labels: { color: "#e5e5e0", padding: 18, font: { size: 13 } }
+          },
+          tooltip: { callbacks: tooltipTitleCallback() }
+        }
+      }
+    });
+
+    // 2. Binary Fraud Rates Chart
+    const bfr = activeSummary.eda && activeSummary.eda.binary_fraud_rates ? activeSummary.eda.binary_fraud_rates : null;
+    if (bfr) {
+      const binKeys = ["online_order", "used_pin_number", "used_chip", "repeat_retailer"];
+      createOrReplaceChart("binaryFraudChart", {
+        type: "bar",
+        data: {
+          labels: binKeys.map((k) => FEATURE_LABELS_PT[k] || k),
+          datasets: [
+            {
+              label: "Flag = 0 (%)",
+              data: binKeys.map((k) => Number((bfr[k].rate_when_0 * 100).toFixed(2))),
+              backgroundColor: "rgba(156, 168, 161, 0.55)",
+              borderColor: "#9ca8a1",
+              borderWidth: 1,
+              borderRadius: 5
+            },
+            {
+              label: "Flag = 1 (%)",
+              data: binKeys.map((k) => Number((bfr[k].rate_when_1 * 100).toFixed(2))),
+              backgroundColor: "rgba(56, 189, 248, 0.85)",
+              borderColor: "#7dd3fc",
+              borderWidth: 1,
+              borderRadius: 5
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            y: {
+              beginAtZero: true,
+              grid: { color: "rgba(244, 244, 241, 0.08)" },
+              ticks: { color: "#9ca8a1", callback: (v) => v + "%" }
+            },
+            x: {
+              grid: { display: false },
+              ticks: { color: "#f4f4f1" }
+            }
+          },
+          plugins: {
+            legend: { position: "bottom", labels: { color: "#e5e5e0" } },
+            tooltip: { callbacks: tooltipTitleCallback() }
+          }
+        }
+      });
+    }
+
+    // 3. Baselines Comparison Chart
+    const bl = activeSummary.baselines;
+    if (bl) {
+      const dummy = bl.dummy_most_frequent;
+      const logreg = bl.logistic_regression_balanced;
+      createOrReplaceChart("baselinesChart", {
+        type: "bar",
+        data: {
+          labels: ["Recall (%)", "Precisão (%)", "F1-Score (%)", "ROC-AUC (%)", "PR-AUC (%)"],
+          datasets: [
+            {
+              label: "DummyClassifier",
+              data: [
+                dummy.recall_mean * 100,
+                dummy.precision_mean * 100,
+                dummy.f1_mean * 100,
+                dummy.roc_auc_mean * 100,
+                dummy.pr_auc_mean * 100
+              ].map((v) => Number(v.toFixed(2))),
+              backgroundColor: "rgba(156, 168, 161, 0.45)",
+              borderRadius: 5
+            },
+            {
+              label: "LogisticRegression (balanced)",
+              data: [
+                logreg.recall_mean * 100,
+                logreg.precision_mean * 100,
+                logreg.f1_mean * 100,
+                logreg.roc_auc_mean * 100,
+                logreg.pr_auc_mean * 100
+              ].map((v) => Number(v.toFixed(2))),
+              backgroundColor: "rgba(239, 68, 68, 0.72)",
+              borderRadius: 5
+            },
+            {
+              label: "LightGBM (scale_pos_weight)",
+              data: [
+                cv.recall.mean * 100,
+                cv.precision.mean * 100,
+                cv.f1.mean * 100,
+                cv.roc_auc.mean * 100,
+                cv.pr_auc.mean * 100
+              ].map((v) => Number(v.toFixed(2))),
+              backgroundColor: "rgba(56, 189, 248, 0.88)",
+              borderRadius: 5
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            y: {
+              beginAtZero: true,
+              max: 105,
+              grid: { color: "rgba(244, 244, 241, 0.08)" },
+              ticks: { color: "#9ca8a1", callback: (v) => v + "%" }
+            },
+            x: {
+              grid: { display: false },
+              ticks: { color: "#f4f4f1" }
+            }
+          },
+          plugins: {
+            legend: { position: "bottom", labels: { color: "#e5e5e0" } },
+            tooltip: { callbacks: tooltipTitleCallback() }
+          }
+        }
+      });
+    }
+
+    // 4. ROC & PR Curves (padded bounds & high-contrast stroke so near-perfect curves never hide on the border)
+    if (Array.isArray(activeSummary.roc_curve) && activeSummary.roc_curve.length) {
+      createOrReplaceChart("rocCurveChart", {
+        type: "scatter",
+        data: {
+          datasets: [
+            {
+              label: "ROC OOF (AUC = " + Number(activeSummary.oof_roc_auc).toFixed(6) + ")",
+              data: activeSummary.roc_curve,
+              showLine: true,
+              fill: "origin",
+              backgroundColor: "rgba(56, 189, 248, 0.24)",
+              borderColor: "#7dd3fc",
+              borderWidth: 3.4,
+              pointRadius: 0
+            },
+            {
+              label: "Aleatório (0.50)",
+              data: [{ x: 0, y: 0 }, { x: 1, y: 1 }],
+              showLine: true,
+              borderColor: "rgba(184, 163, 150, 0.55)",
+              borderDash: [6, 4],
+              borderWidth: 1.6,
+              pointRadius: 0
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: { min: -0.04, max: 1.04, title: { display: true, text: "FPR (Taxa de Falsos Positivos)", color: "#9aa4b2" }, grid: { color: "rgba(226, 232, 240, 0.09)" }, ticks: { color: "#9aa4b2", stepSize: 0.2, callback: (v) => (v < 0 || v > 1 ? "" : v.toFixed(1)) } },
+            y: { min: -0.04, max: 1.05, title: { display: true, text: "TPR (Recall)", color: "#9aa4b2" }, grid: { color: "rgba(226, 232, 240, 0.09)" }, ticks: { color: "#9aa4b2", stepSize: 0.2, callback: (v) => (v < 0 || v > 1 ? "" : v.toFixed(1)) } }
+          },
+          plugins: { legend: { position: "bottom", labels: { color: "#dce2ea" } } }
+        }
+      });
+    }
+
+    if (Array.isArray(activeSummary.pr_curve) && activeSummary.pr_curve.length) {
+      createOrReplaceChart("prCurveChart", {
+        type: "scatter",
+        data: {
+          datasets: [
+            {
+              label: "PR OOF (AP = " + Number(activeSummary.oof_pr_auc).toFixed(6) + ")",
+              data: activeSummary.pr_curve,
+              showLine: true,
+              fill: "origin",
+              backgroundColor: "rgba(148, 163, 184, 0.26)",
+              borderColor: "#cbd5e1",
+              borderWidth: 3.4,
+              pointRadius: 0
+            },
+            {
+              label: "Baseline Aleatório (0.0874)",
+              data: [{ x: 0, y: 0.0874 }, { x: 1, y: 0.0874 }],
+              showLine: true,
+              borderColor: "rgba(184, 163, 150, 0.55)",
+              borderDash: [6, 4],
+              borderWidth: 1.6,
+              pointRadius: 0
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: { min: -0.04, max: 1.04, title: { display: true, text: "Recall", color: "#9aa4b2" }, grid: { color: "rgba(226, 232, 240, 0.09)" }, ticks: { color: "#9aa4b2", stepSize: 0.2, callback: (v) => (v < 0 || v > 1 ? "" : v.toFixed(1)) } },
+            y: { min: -0.04, max: 1.05, title: { display: true, text: "Precisão", color: "#9aa4b2" }, grid: { color: "rgba(226, 232, 240, 0.09)" }, ticks: { color: "#9aa4b2", stepSize: 0.2, callback: (v) => (v < 0 || v > 1 ? "" : v.toFixed(1)) } }
+          },
+          plugins: { legend: { position: "bottom", labels: { color: "#dce2ea" } } }
+        }
+      });
+    }
+
+    // 5. Threshold Sensitivity Chart
+    if (Array.isArray(activeSummary.threshold_sensitivity) && activeSummary.threshold_sensitivity.length) {
+      const thRows = activeSummary.threshold_sensitivity;
+      createOrReplaceChart("thresholdChart", {
+        type: "line",
+        data: {
+          labels: thRows.map((r) => String(r.threshold)),
+          datasets: [
+            {
+              label: "Recall (%)",
+              data: thRows.map((r) => Number((r.recall * 100).toFixed(2))),
+              borderColor: "#cbd5e1",
+              backgroundColor: "rgba(203, 213, 225, 0.2)",
+              tension: 0.25,
+              borderWidth: 2.4,
+              pointRadius: 4
+            },
+            {
+              label: "Precisão (%)",
+              data: thRows.map((r) => Number((r.precision * 100).toFixed(2))),
+              borderColor: "#7dd3fc",
+              backgroundColor: "rgba(125, 211, 252, 0.2)",
+              tension: 0.25,
+              borderWidth: 2.4,
+              pointRadius: 4
+            },
+            {
+              label: "F1-Score (%)",
+              data: thRows.map((r) => Number((r.f1 * 100).toFixed(2))),
+              borderColor: "#f87171",
+              backgroundColor: "rgba(248, 113, 113, 0.2)",
+              borderDash: [5, 4],
+              tension: 0.25,
+              borderWidth: 2.0,
+              pointRadius: 4
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            y: {
+              min: 97,
+              max: 100,
+              grid: { color: "rgba(244, 244, 241, 0.08)" },
+              ticks: { color: "#9ca8a1", callback: (v) => v + "%" }
+            },
+            x: {
+              title: { display: true, text: "Threshold de Probabilidade", color: "#9ca8a1" },
+              grid: { display: false },
+              ticks: { color: "#f4f4f1" }
+            }
+          },
+          plugins: {
+            legend: { position: "bottom", labels: { color: "#e5e5e0" } },
+            tooltip: { callbacks: tooltipTitleCallback() }
+          }
+        }
+      });
+    }
+
+    // 6. Feature Importances (Gain / Split)
+    renderFeatureImportanceChart(activeSummary, activeFiMode);
+
+    // 7. SHAP Global Mean |SHAP|
+    if (activeSummary.shap && Array.isArray(activeSummary.shap.global_mean_abs_shap)) {
+      const sh = activeSummary.shap.global_mean_abs_shap;
+      createOrReplaceChart("shapGlobalChart", {
+        type: "bar",
+        data: {
+          labels: sh.map((item) => FEATURE_LABELS_PT[item.feature] || item.feature),
+          datasets: [{
+            label: "Média |SHAP| (log-odds)",
+            data: sh.map((item) => Number(item.mean_abs_shap.toFixed(4))),
+            backgroundColor: "rgba(239, 68, 68, 0.78)",
+            borderColor: "#f87171",
+            borderWidth: 1.5,
+            borderRadius: 6
+          }]
+        },
+        options: {
+          indexAxis: "y",
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: {
+              beginAtZero: true,
+              grid: { color: "rgba(244, 244, 241, 0.08)" },
+              ticks: { color: "#9ca8a1" }
+            },
+            y: {
+              grid: { display: false },
+              ticks: { color: "#f4f4f1" }
+            }
+          },
+          plugins: {
+            legend: { display: false },
+            tooltip: { callbacks: tooltipTitleCallback() }
+          }
+        }
+      });
+    }
+
+    // 8. SHAP Individual Case Inspector
+    renderShapInspector(activeSummary, activeShapCase);
+  }
+
+  // Interactive Controls: Gain/Split & SHAP TP/FP/FN
+  document.querySelectorAll("[data-fi-mode]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      activeFiMode = btn.dataset.fiMode;
+      document.querySelectorAll("[data-fi-mode]").forEach((b) => {
+        b.classList.toggle("active", b.dataset.fiMode === activeFiMode);
+      });
+      renderFeatureImportanceChart(activeSummary, activeFiMode);
+    });
+  });
+
+  document.querySelectorAll("[data-shap-case]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      activeShapCase = btn.dataset.shapCase;
+      document.querySelectorAll("[data-shap-case]").forEach((b) => {
+        b.classList.toggle("active", b.dataset.shapCase === activeShapCase);
+      });
+      renderShapInspector(activeSummary, activeShapCase);
+    });
+  });
+
+  // Render immediately from fallback so file:// works 100%, then refresh via progressive fetch()
+  renderAll(METRICS_FALLBACK);
+
+  try {
+    const resp = await fetch('./assets/metrics_summary.json');
+    if (resp.ok) {
+      const liveSummary = await resp.json();
+      if (liveSummary && liveSummary.dataset) {
+        renderAll(liveSummary);
+      }
+    }
+  } catch (_err) {
+    // Em file:// ou offline, mantém os dados reais de METRICS_FALLBACK sem erro.
+  }
+});
+</script>
 </body>
 </html>
